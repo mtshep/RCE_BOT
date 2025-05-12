@@ -24,12 +24,12 @@ module.exports = {
 
       const players = JSON.parse(response);
 
-      if (!players) {
-        const trimmed = response.length > 1000 ? response.slice(0, 1000) + '...' : response;
+      if (!Array.isArray(players)) {
+        const trimmed = JSON.stringify(players, null, 2).slice(0, 1000);
         await interaction.editReply({
-          content: '❌ Failed to parse player list from server log. Raw response:\n```json\n' + trimmed + '\n```'
+          content: '❌ Unexpected response format. Raw output:\n```json\n' + trimmed + '\n```'
         });
-        await client.functions.log('error', '[PLAYERLIST] Failed to extract/parse player list:\n' + response);
+        await client.functions.log('error', '[PLAYERLIST] Unexpected response format:\n' + JSON.stringify(players, null, 2));
         return;
       }
 
