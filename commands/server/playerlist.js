@@ -1,16 +1,3 @@
-function extractJsonFromLog(logString) {
-  const jsonStart = logString.indexOf('[');
-  if (jsonStart === -1) return null;
-
-  const jsonString = logString.slice(jsonStart).replace(/\\n/g, '').replace(/\\"/g, '"');
-  console.log('[DEBUG] Extracted JSON string:', jsonString);
-  try {
-    return JSON.parse(jsonString);
-  } catch (e) {
-    console.error('❌ Failed to parse extracted JSON:', e);
-    return null;
-  }
-}
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 
 module.exports = {
@@ -35,12 +22,18 @@ module.exports = {
         return;
       }
 
-      const players = extractJsonFromLog(response);
+      const players = JSON.parse(response);
+
       if (!players) {
-        await interaction.editReply('❌ Failed to parse player list from server log.');
+        const trimmed = response.length > 1000 ? response.slice(0, 1000) + '...' : response;
+        await interaction.editReply({
+          content: '❌ Failed to parse player list from server log. Raw response:\n```json\n' + trimmed + '\n```'
+        });
+        await client.functions.log('error', '[PLAYERLIST] Failed to extract/parse player list:\n' + response);
         return;
       }
-      if (!players || players.length === 0) {
+
+      if (players.length === 0) {
         return interaction.editReply('❌ No players are currently online.');
       }
 
