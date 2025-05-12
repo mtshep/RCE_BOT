@@ -16,13 +16,17 @@ module.exports = {
       // Send the RCON command to get the player list
       const response = await client.rce.servers.command(identifier, 'global.playerlist');
 
-      // DEBUG: Post raw response directly into Discord
-      await interaction.editReply({
-        content: '📦 Raw response from server:\n```json\n' + JSON.stringify(response, null, 2).slice(0, 1900) + '\n```'
-      });
-
-      await client.functions.log('info', '[PLAYERLIST] Raw response:\n' + JSON.stringify(response, null, 2));
-      return;
+      // Handle non-array or missing player data responses
+      if (!response || !Array.isArray(response)) {
+        const message = response?.ok
+          ? '✅ Server responded but no player data was returned.'
+          : '❌ Unexpected server response.';
+        await interaction.editReply({
+          content: message + '\n```json\n' + JSON.stringify(response, null, 2).slice(0, 1900) + '\n```'
+        });
+        await client.functions.log('info', '[PLAYERLIST] Response:\n' + JSON.stringify(response, null, 2));
+        return;
+      }
 
       if (!Array.isArray(players)) {
         const trimmed = JSON.stringify(players, null, 2).slice(0, 1000);
