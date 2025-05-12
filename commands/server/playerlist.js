@@ -18,10 +18,10 @@ module.exports = {
 
       // DEBUG: Post raw response directly into Discord
       await interaction.editReply({
-        content: '📦 Raw response from server:\n```\n' + String(response).slice(0, 1900) + '\n```'
+        content: '📦 Raw response from server:\n```json\n' + JSON.stringify(response, null, 2).slice(0, 1900) + '\n```'
       });
 
-      await client.functions.log('info', '[PLAYERLIST] Raw response:\n' + String(response));
+      await client.functions.log('info', '[PLAYERLIST] Raw response:\n' + JSON.stringify(response, null, 2));
       return;
 
       if (!Array.isArray(players)) {
