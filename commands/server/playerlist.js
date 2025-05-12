@@ -18,7 +18,7 @@ module.exports = {
 
       if (!client.functions.is_json(response)) {
         await interaction.editReply('❌ Unexpected response from server. Check RCON output or logs.');
-        await client.functions.log('error', '[PLAYERLIST] Invalid JSON:\n' + response);
+        await client.functions.log('error', '[PLAYERLIST] Invalid JSON:\n' + JSON.stringify(response, null, 2));
         return;
       }
 
