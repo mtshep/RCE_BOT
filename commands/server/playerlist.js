@@ -13,23 +13,17 @@ module.exports = {
       const server = await client.functions.get_server_discord(client, interaction.guild.id);
       const identifier = server.identifier;
 
-      // Send the RCON command and wait for the server to send a console message in response
-      await client.rce.servers.command(identifier, 'global.playerlist');
+      // Send the RCON command and parse the response directly
+      const response = await client.rce.servers.command(identifier, 'global.playerlist');
 
-      // Wait for the server to send a console message in response
-      const logResponse = await client.rce.servers.listen(identifier, {
-        filter: (msg) => msg.includes('global.playerlist') || msg.includes('"DisplayName":'),
-        timeout: 5000
-      });
-
-      const jsonStart = logResponse.indexOf('[');
+      const jsonStart = response.indexOf('[');
       if (jsonStart === -1) {
-        await interaction.editReply('❌ No player data found in console output.');
-        await client.functions.log('error', '[PLAYERLIST] No JSON array found in log response:\n' + logResponse);
+        await interaction.editReply('❌ No player data found in command response.');
+        await client.functions.log('error', '[PLAYERLIST] No JSON array found in response:\n' + response);
         return;
       }
 
-      const jsonString = logResponse.slice(jsonStart).replace(/\\n/g, '').replace(/\\"/g, '"');
+      const jsonString = response.slice(jsonStart).replace(/\\n/g, '').replace(/\\"/g, '"');
       let players;
       try {
         players = JSON.parse(jsonString);
