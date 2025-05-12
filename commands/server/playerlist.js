@@ -13,18 +13,29 @@ module.exports = {
       const server = await client.functions.get_server_discord(client, interaction.guild.id);
       const identifier = server.identifier;
 
-      // Send the RCON command to get the player list
-      const response = await client.rce.servers.command(identifier, 'global.playerlist');
+      // Send the RCON command and wait for the server to send a console message in response
+      await client.rce.servers.command(identifier, 'global.playerlist');
 
-      // Handle non-array or missing player data responses
-      if (!response || !Array.isArray(response)) {
-        const message = response?.ok
-          ? '✅ Server responded but no player data was returned.'
-          : '❌ Unexpected server response.';
-        await interaction.editReply({
-          content: message + '\n```json\n' + JSON.stringify(response, null, 2).slice(0, 1900) + '\n```'
-        });
-        await client.functions.log('info', '[PLAYERLIST] Response:\n' + JSON.stringify(response, null, 2));
+      // Wait for the server to send a console message in response
+      const logResponse = await client.rce.servers.listen(identifier, {
+        filter: (msg) => msg.includes('global.playerlist') || msg.includes('"DisplayName":'),
+        timeout: 5000
+      });
+
+      const jsonStart = logResponse.indexOf('[');
+      if (jsonStart === -1) {
+        await interaction.editReply('❌ No player data found in console output.');
+        await client.functions.log('error', '[PLAYERLIST] No JSON array found in log response:\n' + logResponse);
+        return;
+      }
+
+      const jsonString = logResponse.slice(jsonStart).replace(/\\n/g, '').replace(/\\"/g, '"');
+      let players;
+      try {
+        players = JSON.parse(jsonString);
+      } catch (err) {
+        await interaction.editReply('❌ Failed to parse player list JSON.');
+        await client.functions.log('error', '[PLAYERLIST] JSON parse error:\n' + jsonString);
         return;
       }
 
