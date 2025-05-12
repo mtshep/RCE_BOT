@@ -16,6 +16,12 @@ module.exports = {
       // Send the RCON command to get the player list
       const response = await client.rce.servers.command(identifier, 'global.playerlist');
 
+      if (!client.functions.is_json(response)) {
+        await interaction.editReply('❌ Unexpected response from server. Check RCON output or logs.');
+        await client.functions.log('error', '[PLAYERLIST] Invalid JSON:\n' + response);
+        return;
+      }
+
       const players = JSON.parse(response);
 
       if (!players || players.length === 0) {
