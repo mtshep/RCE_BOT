@@ -294,7 +294,7 @@ async function send_embed(
   const embed = new EmbedBuilder()
     .setTitle(title) // Set the title of the embed
     .setTimestamp()
-    .setColor('#e6361d') // Set the color of the embed
+    .setColor('#FF9A3E') // Set the color of the embed
     .setFooter({
       text: process.env.EMBED_FOOTER_TEXT,
       iconURL: process.env.EMBED_LOGO,
@@ -1296,9 +1296,9 @@ async function create_settings_embed(client, identifier) {
     .setColor(process.env.EMBED_COLOR)
     .setTitle(`${server.identifier} Settings`)
     .setAuthor({
-      name: 'RCE Admin',
+      name: 'Dumz Paradise Bot',
       iconURL: process.env.EMBED_LOGO,
-      url: 'https://github.com/KyleFardy/RCE-Discord-Bot-V2',
+      url: 'https://dumzparadise.com',
     })
 
     .setDescription(
