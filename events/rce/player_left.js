@@ -9,7 +9,7 @@ module.exports = {
   async execute(data, rce, client) {
     await log_player_left(client, data.server.identifier, data.ign);
     try {
-      await client.stats.set_player_online_status(data.ign, data.server, false);
+      await client.player_stats.set_player_online_status(data.ign, data.server, false);
       await client.functions.log(
         'info',
         `[PLAYER LEFT] ${data.ign} marked as offline in DB (Server: ${data.server.identifier})`
