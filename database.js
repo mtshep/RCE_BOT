@@ -171,6 +171,11 @@ class STATS {
         throw err;
       });
   }
+  // Utility method to clean player display names (remove HTML tags, lowercase, trim)
+  cleanDisplayName(name) {
+    return name.replace(/<[^>]*>/g, '').toLowerCase().trim();
+  }
+
   async wipe_stats(server_identifier) {
     try {
       const [result, fields] = await this.client.database_connection.execute(
@@ -244,12 +249,11 @@ class STATS {
   // Insert a player if they don't exist
   async insert_player(display_name, server_identifier) {
     try {
-      const lowerName = display_name.toLowerCase();
+      const cleanName = this.cleanDisplayName(display_name);
       if (
-        lowerName.includes('executing console') ||
-        lowerName.includes('say <color') ||
-        lowerName.includes('scientist') ||
-        lowerName.includes('<color=')
+        cleanName.includes('executing console') ||
+        cleanName.includes('say ') ||
+        cleanName.includes('scientist')
       ) {
         await this.client.functions.log(
           'info',
@@ -257,19 +261,19 @@ class STATS {
         );
         return;
       }
-      const exists = await this.player_exists(server_identifier, display_name);
+      const exists = await this.player_exists(server_identifier, cleanName);
       if (!exists) {
         await this.client.database_connection.execute(
           `INSERT INTO players (id, display_name, discord_id, home, currency, server, region) VALUES (DEFAULT, ?, DEFAULT, DEFAULT, DEFAULT, ?, ?)`,
           [
-            display_name,
+            cleanName,
             server_identifier.serverId[0],
             server_identifier.region,
           ]
         );
         await this.client.functions.log(
           'info',
-          `\x1b[33;1m[DATABASE]\x1b[0m Created A New Player ${display_name} In Server ${server_identifier.serverId[0]}, Region ${server_identifier.region}`
+          `\x1b[33;1m[DATABASE]\x1b[0m Created A New Player ${cleanName} In Server ${server_identifier.serverId[0]}, Region ${server_identifier.region}`
         );
       }
     } catch (error) {
@@ -374,7 +378,7 @@ class STATS {
   async player_exists(server, player_name) {
     const result = await this.client.database_connection.execute(
       `SELECT COUNT(*) as count FROM players WHERE display_name = ? AND server = ?`,
-      [player_name, server.serverId[0]]
+      [this.cleanDisplayName(player_name), server.serverId[0]]
     );
 
     const rows = Array.isArray(result) ? result[0] : result;
