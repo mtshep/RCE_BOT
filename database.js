@@ -244,6 +244,19 @@ class STATS {
   // Insert a player if they don't exist
   async insert_player(display_name, server_identifier) {
     try {
+      const lowerName = display_name.toLowerCase();
+      if (
+        lowerName.includes('executing console') ||
+        lowerName.includes('say <color') ||
+        lowerName.includes('scientist') ||
+        lowerName.includes('<color=')
+      ) {
+        await this.client.functions.log(
+          'info',
+          `\x1b[33;1m[DATABASE]\x1b[0m Ignored NPC/System Name: '${display_name}'`
+        );
+        return;
+      }
       const exists = await this.player_exists(server_identifier, display_name);
       if (!exists) {
         await this.client.database_connection.execute(
