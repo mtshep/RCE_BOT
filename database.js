@@ -359,25 +359,13 @@ class STATS {
   }
 
   async player_exists(server, player_name) {
-  const result = await this.client.database_connection.execute(
-    `SELECT COUNT(*) as count FROM players WHERE display_name = ? AND server = ?`,
-    [player_name, server.serverId[0]]
-  );
+    const result = await this.client.database_connection.execute(
+      `SELECT COUNT(*) as count FROM players WHERE display_name = ? AND server = ?`,
+      [player_name, server.serverId[0]]
+    );
 
-  const rows = Array.isArray(result) ? result[0] : result;
-  return rows[0].count > 0;
-} else {
-      // Player does not exist, insert a new record
-      await this.client.database_connection.execute(
-        `INSERT INTO players (display_name, server, region, currency) VALUES (?, ?, ?, ?)`,
-        [player_name, server.serverId[0], server.region, 0]
-      );
-      await this.client.functions.log(
-        'info',
-        `\x1b[33;1m[DATABASE]\x1b[0m Created A New Player ${player_name} In Server ${server.serverId[0]}, Region ${server.region}`
-      );
-      return false; // Player was just created
-    }
+    const rows = Array.isArray(result) ? result[0] : result;
+    return rows[0].count > 0;
   }
   async add_points(server_identifier, player_name, amount) {
     try {
