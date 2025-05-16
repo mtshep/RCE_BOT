@@ -355,12 +355,31 @@ class STATS {
     }
   }
 
-  async player_exists(server, player_name) {
-    // Check if the player exists
-    const [result] = await this.client.database_connection.execute(
-      `SELECT COUNT(*) as count FROM players WHERE display_name = ? AND server = ? `,
-      [player_name, server.serverId[0]]
-    );
+    async insert_player(display_name, server_identifier) {
+      try {
+        const exists = await this.player_exists(server_identifier, display_name);
+        if (!exists) {
+          await this.client.database_connection.execute(
+            `INSERT INTO players (id, display_name, discord_id, home, currency, server, region) VALUES (DEFAULT, ?, DEFAULT, DEFAULT, DEFAULT, ?, ?)`,
+            [
+              display_name,
+              server_identifier.serverId[0],
+              server_identifier.region,
+            ]
+          );
+          await this.client.functions.log(
+            'info',
+            `\x1b[33;1m[DATABASE]\x1b[0m Created A New Player ${display_name} In Server ${server_identifier.serverId[0]}, Region ${server_identifier.region}`
+          );
+        }
+      } catch (error) {
+        await this.client.functions.log(
+          'error',
+          `\x1b[34;1m[DATABASE]\x1b[0m Error In Insert Player: ${error.message}`
+        );
+        throw error;
+      }
+    }
 
     if (result[0].count > 0) {
       return true; // Player exists
