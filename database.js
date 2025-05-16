@@ -15,7 +15,8 @@ class STATS {
                         home VARCHAR(255) NULL,
                         server VARCHAR(255) NULL,
                         region VARCHAR(255) NULL,
-                        currency INT DEFAULT 0
+                        currency INT DEFAULT 0,
+                        UNIQUE(display_name, server)
                     )`,
       },
       {
