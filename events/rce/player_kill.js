@@ -125,7 +125,7 @@ async function handle_npc_kill(client, server, killer, current_server) {
           inline: true,
         },
       ],
-      'https://cdn.void-dev.co/death.png'
+      'https://dumzparadise.com/image.png'
     );
 
     await client.rce.servers.command(
@@ -167,7 +167,7 @@ async function handle_entity_death(client, server, victim, current_server) {
           inline: true,
         },
       ],
-      'https://cdn.void-dev.co/death.png'
+      'https://dumzparadise.com/image.png'
     );
     await client.rce.servers.command(
       server.identifier,
@@ -208,7 +208,7 @@ async function handle_npc_death(client, server, victim, current_server) {
           inline: true,
         },
       ],
-      'https://cdn.void-dev.co/death.png'
+      'https://dumzparadise.com/image.png'
     );
     await client.rce.servers.command(
       server.identifier,
@@ -311,7 +311,7 @@ async function send_kill_feed(
           inline: true,
         },
       ],
-      'https://cdn.void-dev.co/death.png'
+      'https://dumzparadise.com/image.png'
     );
     const kill_message =
       kill_feeds[Math.floor(Math.random() * kill_feeds.length)];
