@@ -243,19 +243,30 @@ class STATS {
 
   // Insert a player if they don't exist
   async insert_player(display_name, server_identifier) {
-    try {
-      const exists = await this.player_exists(server_identifier, display_name);
-      if (!exists) {
-        // Player does not exist, so insert them into the database
-        await this.client.database_connection.execute(
-          `INSERT INTO players (id, display_name, discord_id, home, currency, server, region) VALUES (DEFAULT, ?, DEFAULT, DEFAULT, DEFAULT, ?, ?)`,
-          [
-            display_name,
-            server_identifier.serverId[0],
-            server_identifier.region,
-          ]
-        );
-      }
+  try {
+    const exists = await this.player_exists(server_identifier, display_name);
+    if (!exists) {
+      await this.client.database_connection.execute(
+        `INSERT INTO players (id, display_name, discord_id, home, currency, server, region) VALUES (DEFAULT, ?, DEFAULT, DEFAULT, DEFAULT, ?, ?)`,
+        [
+          display_name,
+          server_identifier.serverId[0],
+          server_identifier.region,
+        ]
+      );
+      await this.client.functions.log(
+        'info',
+        `\x1b[33;1m[DATABASE]\x1b[0m Created A New Player ${display_name} In Server ${server_identifier.serverId[0]}, Region ${server_identifier.region}`
+      );
+    }
+  } catch (error) {
+    await this.client.functions.log(
+      'error',
+      `\x1b[34;1m[DATABASE]\x1b[0m Error In Insert Player: ${error.message}`
+    );
+    throw error;
+  }
+}
     } catch (error) {
       await this.client.functions.log(
         'error',
@@ -355,35 +366,15 @@ class STATS {
     }
   }
 
-    async insert_player(display_name, server_identifier) {
-      try {
-        const exists = await this.player_exists(server_identifier, display_name);
-        if (!exists) {
-          await this.client.database_connection.execute(
-            `INSERT INTO players (id, display_name, discord_id, home, currency, server, region) VALUES (DEFAULT, ?, DEFAULT, DEFAULT, DEFAULT, ?, ?)`,
-            [
-              display_name,
-              server_identifier.serverId[0],
-              server_identifier.region,
-            ]
-          );
-          await this.client.functions.log(
-            'info',
-            `\x1b[33;1m[DATABASE]\x1b[0m Created A New Player ${display_name} In Server ${server_identifier.serverId[0]}, Region ${server_identifier.region}`
-          );
-        }
-      } catch (error) {
-        await this.client.functions.log(
-          'error',
-          `\x1b[34;1m[DATABASE]\x1b[0m Error In Insert Player: ${error.message}`
-        );
-        throw error;
-      }
-    }
+  async player_exists(server, player_name) {
+  const result = await this.client.database_connection.execute(
+    `SELECT COUNT(*) as count FROM players WHERE display_name = ? AND server = ?`,
+    [player_name, server.serverId[0]]
+  );
 
-    if (result[0].count > 0) {
-      return true; // Player exists
-    } else {
+  const rows = Array.isArray(result) ? result[0] : result;
+  return rows[0].count > 0;
+} else {
       // Player does not exist, insert a new record
       await this.client.database_connection.execute(
         `INSERT INTO players (display_name, server, region, currency) VALUES (?, ?, ?, ?)`,
