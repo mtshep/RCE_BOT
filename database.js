@@ -385,6 +385,16 @@ class STATS {
     const rows = Array.isArray(result) ? result[0] : result;
     return rows[0].count > 0;
   }
+
+  async set_player_online_status(display_name, server_identifier, isOnline) {
+    const cleanName = this.cleanDisplayName(display_name);
+    await this.insert_player(cleanName, server_identifier); // ensure player exists
+
+    await this.client.database_connection.execute(
+      `UPDATE players SET online = ? WHERE display_name = ? AND server = ?`,
+      [isOnline, cleanName, server_identifier.serverId[0]]
+    );
+  }
   async add_points(server_identifier, player_name, amount) {
     try {
       // Call player_exists to check or create the player

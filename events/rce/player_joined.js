@@ -16,6 +16,18 @@ module.exports = {
     await log_player_joined(client, data);
     //await send_welcome_message(client, rce, data, current_server);
     await insert_or_update_player(client, data);
+    try {
+      await client.stats.set_player_online_status(data.ign, data.server, true);
+      await client.functions.log(
+        'info',
+        `[PLAYER JOINED] ${data.ign} marked as online in DB (Server: ${data.server.identifier})`
+      );
+    } catch (err) {
+      await client.functions.log(
+        'error',
+        `Failed to set online status for ${data.ign}: ${err.message}`
+      );
+    }
   },
 };
 
