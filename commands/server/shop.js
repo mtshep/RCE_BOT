@@ -186,195 +186,15 @@ module.exports = {
     }
 
     collector.on('collect', async i => {
-      if (i.user.id !== userId) {
-        return i.reply({ content: '⚠️ This menu isn’t for you.', ephemeral: true });
-      }
-
-      if (i.customId === 'start_shopping' || i.customId === 'continue_shopping') {
-        // Show category select
-        currentCategory = null;
-        currentItem = null;
-        await i.update({
-          embeds: [new EmbedBuilder()
-            .setTitle('🛍️ Browse Categories')
-            .setDescription('Select a category to view its items.')
-            .setColor(0xf7931e)
-          ],
-          components: [getCategorySelectRow()]
-        });
-      } else if (i.customId === 'select_category') {
-        const selectedCategory = i.values[0];
-        currentCategory = selectedCategory;
-        currentItem = null;
-        const filteredItems = items.filter(it => it.category === selectedCategory);
-        await i.update({
-          embeds: [getItemsListEmbed(filteredItems, selectedCategory)],
-          components: [getItemsSelectRow(filteredItems),
-            new ActionRowBuilder().addComponents(
-              new ButtonBuilder()
-                .setCustomId('back_to_start')
-                .setLabel('🔙 Back to Start')
-                .setStyle(ButtonStyle.Secondary)
-            )
-          ]
-        });
-      } else if (i.customId === 'select_item') {
-        const itemId = parseInt(i.values[0]);
-        const item = items.find(it => it.id === itemId);
-        if (!item) {
-          return i.reply({ content: '❌ Item not found.', ephemeral: true });
-        }
-        currentItem = item;
-        await i.update({
-          embeds: [getItemPreviewEmbed(item)],
-          components: [getItemActionRow(item)]
-        });
-      } else if (i.customId.startsWith('add_')) {
-        const id = parseInt(i.customId.split('_')[1]);
-        const item = items.find(x => x.id === id);
-        if (!item) return i.reply({ content: '❌ Item not found.', ephemeral: true });
-
-        basket.push(item);
-        // Show basket summary with option to continue shopping or checkout
-        await i.update({
-          embeds: [getBasketSummaryEmbed()],
-          components: getBasketActionRow()
-        });
-      } else if (i.customId.startsWith('remove_')) {
-        const idx = parseInt(i.customId.split('_')[1]);
-        if (idx >= 0 && idx < basket.length) {
-          basket.splice(idx, 1);
-        }
-        if (basket.length === 0) {
-          await i.update({
-            embeds: [getBasketSummaryEmbed()],
-            components: [
-              new ActionRowBuilder().addComponents(
-                new ButtonBuilder()
-                  .setCustomId('continue_shopping')
-                  .setLabel('🛍️ Continue Shopping')
-                  .setStyle(ButtonStyle.Primary)
-              )
-            ]
-          });
-        } else {
-          await i.update({
-            embeds: [getBasketSummaryEmbed()],
-            components: getBasketActionRow()
-          });
-        }
-      } else if (i.customId === 'checkout') {
-        if (basket.length === 0) {
-          return i.reply({ content: '🧺 Your basket is empty.', ephemeral: true });
-        }
-        const total = basket.reduce((sum, item) => sum + item.price, 0);
-        if (player.currency < total) {
-          return i.reply({ content: `❌ You need ${total.toFixed(2)} Dumz Dollars. You have ${player.currency.toFixed(2)}.`, ephemeral: true });
+      try {
+        if (i.user.id !== userId) {
+          return i.reply({ content: '⚠️ This menu isn’t for you.', ephemeral: true });
         }
 
-        const [servers] = await client.database_connection.query('SELECT * FROM servers');
-        if (!servers.length) {
-          return i.reply({ content: '❌ No servers available for delivery.', ephemeral: true });
-        }
-
-        const serverSelect = new ActionRowBuilder().addComponents(
-          new StringSelectMenuBuilder()
-            .setCustomId('select_server')
-            .setPlaceholder('📦 Select servers to deliver to')
-            .addOptions(servers.map(s => ({
-              label: s.name,
-              value: s.identifier
-            })))
-            .setMinValues(1)
-            .setMaxValues(servers.length)
-        );
-
-        await i.update({
-          embeds: [new EmbedBuilder()
-            .setTitle('📍 Select Delivery Servers')
-            .setDescription('Choose one or more servers to deliver your items to.')
-            .setColor(0xf7931e)
-          ],
-          components: [serverSelect,
-            new ActionRowBuilder().addComponents(
-              new ButtonBuilder()
-                .setCustomId('cancel_checkout')
-                .setLabel('❌ Cancel')
-                .setStyle(ButtonStyle.Danger)
-            )
-          ]
-        });
-      } else if (i.customId === 'select_server') {
-        const selectedServers = i.values;
-        await i.update({
-          embeds: [new EmbedBuilder()
-            .setTitle('🚚 Delivering Your Order')
-            .setDescription('Processing your purchase and delivering items...')
-            .setColor(0xf7931e)
-          ],
-          components: []
-        });
-
-        const total = basket.reduce((s, i) => s + i.price, 0);
-
-        await client.database_connection.query(
-          'UPDATE players SET currency = currency - ? WHERE id = ?',
-          [total, player.id]
-        );
-
-        for (const item of basket) {
-          if (item.reward_type === 'kit') {
-            for (const sid of selectedServers) {
-              try {
-                await client.rce.servers.command(sid, `giveto "${player.display_name}" "${item.shortname}" ${item.quantity}`);
-              } catch (err) {
-                console.error('RCE failed for', sid, err);
-              }
-            }
-          }
-        }
-
-        // Record the order
-        const orderData = {
-          user_id: userId,
-          total,
-          items: JSON.stringify(
-            basket.map(i => ({
-              name: i.displayName,
-              price: i.price,
-              quantity: i.quantity || 1,
-            }))
-          ),
-          order_date: new Date()
-        };
-
-        await client.database_connection.query(
-          'INSERT INTO shop_orders (user_id, total, items, order_date) VALUES (?, ?, ?, ?)',
-          [orderData.user_id, orderData.total, orderData.items, orderData.order_date]
-        );
-
-        basket.length = 0;
-
-        await i.followUp({ content: '✅ Your order has been delivered. Thanks for shopping Dumz Paradise!', ephemeral: true });
-
-        // Reset main message to start screen
-        const startEmbed = new EmbedBuilder()
-          .setTitle('🛍️ Welcome to Dumz Paradise')
-          .setImage('https://dumzparadise.com/shopheader.png')
-          .setColor(0xf7931e)
-          .setDescription('Tap below to browse categories and build your basket.');
-
-        const startBtn = new ActionRowBuilder().addComponents(
-          new ButtonBuilder()
-            .setCustomId('start_shopping')
-            .setLabel('🛒 Start Shopping')
-            .setStyle(ButtonStyle.Success)
-        );
-
-        await mainMessage.edit({ embeds: [startEmbed], components: [startBtn] });
-      } else if (i.customId === 'back_to_categories') {
-        if (!currentCategory) {
-          // Show categories again
+        if (i.customId === 'start_shopping' || i.customId === 'continue_shopping') {
+          // Show category select
+          currentCategory = null;
+          currentItem = null;
           await i.update({
             embeds: [new EmbedBuilder()
               .setTitle('🛍️ Browse Categories')
@@ -383,11 +203,13 @@ module.exports = {
             ],
             components: [getCategorySelectRow()]
           });
-        } else {
-          // Show items list for current category
-          const filteredItems = items.filter(it => it.category === currentCategory);
+        } else if (i.customId === 'select_category') {
+          const selectedCategory = i.values[0];
+          currentCategory = selectedCategory;
+          currentItem = null;
+          const filteredItems = items.filter(it => it.category === selectedCategory);
           await i.update({
-            embeds: [getItemsListEmbed(filteredItems, currentCategory)],
+            embeds: [getItemsListEmbed(filteredItems, selectedCategory)],
             components: [getItemsSelectRow(filteredItems),
               new ActionRowBuilder().addComponents(
                 new ButtonBuilder()
@@ -397,29 +219,227 @@ module.exports = {
               )
             ]
           });
-        }
-      } else if (i.customId === 'back_to_start') {
-        // Show start screen
-        const startEmbed = new EmbedBuilder()
-          .setTitle('🛍️ Welcome to Dumz Paradise')
-          .setImage('https://dumzparadise.com/shopheader.png')
-          .setColor(0xf7931e)
-          .setDescription('Tap below to browse categories and build your basket.');
+        } else if (i.customId === 'select_item') {
+          const itemId = parseInt(i.values[0]);
+          const item = items.find(it => it.id === itemId);
+          if (!item) {
+            return i.reply({ content: '❌ Item not found.', ephemeral: true });
+          }
+          currentItem = item;
+          await i.update({
+            embeds: [getItemPreviewEmbed(item)],
+            components: [getItemActionRow(item)]
+          });
+        } else if (i.customId.startsWith('add_')) {
+          const id = parseInt(i.customId.split('_')[1]);
+          const item = items.find(x => x.id === id);
+          if (!item) return i.reply({ content: '❌ Item not found.', ephemeral: true });
 
-        const startBtn = new ActionRowBuilder().addComponents(
-          new ButtonBuilder()
-            .setCustomId('start_shopping')
-            .setLabel('🛒 Start Shopping')
-            .setStyle(ButtonStyle.Success)
-        );
+          basket.push(item);
+          // Show basket summary with option to continue shopping or checkout
+          await i.update({
+            embeds: [getBasketSummaryEmbed()],
+            components: getBasketActionRow()
+          });
+        } else if (i.customId.startsWith('remove_')) {
+          const idx = parseInt(i.customId.split('_')[1]);
+          if (idx >= 0 && idx < basket.length) {
+            basket.splice(idx, 1);
+          }
+          if (basket.length === 0) {
+            await i.update({
+              embeds: [getBasketSummaryEmbed()],
+              components: [
+                new ActionRowBuilder().addComponents(
+                  new ButtonBuilder()
+                    .setCustomId('continue_shopping')
+                    .setLabel('🛍️ Continue Shopping')
+                    .setStyle(ButtonStyle.Primary)
+                )
+              ]
+            });
+          } else {
+            await i.update({
+              embeds: [getBasketSummaryEmbed()],
+              components: getBasketActionRow()
+            });
+          }
+        } else if (i.customId === 'checkout') {
+          if (basket.length === 0) {
+            return i.reply({ content: '🧺 Your basket is empty.', ephemeral: true });
+          }
+          const total = basket.reduce((sum, item) => sum + item.price, 0);
+          if (player.currency < total) {
+            return i.reply({ content: `❌ You need ${total.toFixed(2)} Dumz Dollars. You have ${player.currency.toFixed(2)}.`, ephemeral: true });
+          }
 
-        currentCategory = null;
-        currentItem = null;
+          const [servers] = await client.database_connection.query('SELECT * FROM servers');
+          if (!servers.length) {
+            return i.reply({ content: '❌ No servers available for delivery.', ephemeral: true });
+          }
 
-        await i.update({ embeds: [startEmbed], components: [startBtn] });
-      } else if (i.customId === 'cancel_checkout') {
-        // Cancel checkout and show basket summary again
-        if (basket.length === 0) {
+          const serverSelect = new ActionRowBuilder().addComponents(
+            new StringSelectMenuBuilder()
+              .setCustomId('select_server')
+              .setPlaceholder('📦 Select servers to deliver to')
+              .addOptions(servers.map(s => ({
+                label: s.name,
+                value: s.identifier
+              })))
+              .setMinValues(1)
+              .setMaxValues(servers.length)
+          );
+
+          await i.update({
+            embeds: [new EmbedBuilder()
+              .setTitle('📍 Select Delivery Servers')
+              .setDescription('Choose one or more servers to deliver your items to.')
+              .setColor(0xf7931e)
+            ],
+            components: [serverSelect,
+              new ActionRowBuilder().addComponents(
+                new ButtonBuilder()
+                  .setCustomId('cancel_checkout')
+                  .setLabel('❌ Cancel')
+                  .setStyle(ButtonStyle.Danger)
+              )
+            ]
+          });
+        } else if (i.customId === 'select_server') {
+          const selectedServers = i.values;
+          await i.update({
+            embeds: [new EmbedBuilder()
+              .setTitle('🚚 Delivering Your Order')
+              .setDescription('Processing your purchase and delivering items...')
+              .setColor(0xf7931e)
+            ],
+            components: []
+          });
+
+          const total = basket.reduce((s, i) => s + i.price, 0);
+
+          await client.database_connection.query(
+            'UPDATE players SET currency = currency - ? WHERE id = ?',
+            [total, player.id]
+          );
+
+          for (const item of basket) {
+            if (item.reward_type === 'kit') {
+              for (const sid of selectedServers) {
+                try {
+                  await client.rce.servers.command(sid, `giveto "${player.display_name}" "${item.shortname}" ${item.quantity}`);
+                } catch (err) {
+                  console.error('RCE failed for', sid, err);
+                }
+              }
+            }
+          }
+
+          // Record the order
+          const orderData = {
+            user_id: userId,
+            total,
+            items: JSON.stringify(
+              basket.map(i => ({
+                name: i.displayName,
+                price: i.price,
+                quantity: i.quantity || 1,
+              }))
+            ),
+            order_date: new Date()
+          };
+
+          await client.database_connection.query(
+            'INSERT INTO shop_orders (user_id, total, items, order_date) VALUES (?, ?, ?, ?)',
+            [orderData.user_id, orderData.total, orderData.items, orderData.order_date]
+          );
+
+          basket.length = 0;
+
+          await i.followUp({ content: '✅ Your order has been delivered. Thanks for shopping Dumz Paradise!', ephemeral: true });
+
+          // Reset main message to start screen
+          const startEmbed = new EmbedBuilder()
+            .setTitle('🛍️ Welcome to Dumz Paradise')
+            .setImage('https://dumzparadise.com/shopheader.png')
+            .setColor(0xf7931e)
+            .setDescription('Tap below to browse categories and build your basket.');
+
+          const startBtn = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+              .setCustomId('start_shopping')
+              .setLabel('🛒 Start Shopping')
+              .setStyle(ButtonStyle.Success)
+          );
+
+          await mainMessage.edit({ embeds: [startEmbed], components: [startBtn] });
+        } else if (i.customId === 'back_to_categories') {
+          if (!currentCategory) {
+            // Show categories again
+            await i.update({
+              embeds: [new EmbedBuilder()
+                .setTitle('🛍️ Browse Categories')
+                .setDescription('Select a category to view its items.')
+                .setColor(0xf7931e)
+              ],
+              components: [getCategorySelectRow()]
+            });
+          } else {
+            // Show items list for current category
+            const filteredItems = items.filter(it => it.category === currentCategory);
+            await i.update({
+              embeds: [getItemsListEmbed(filteredItems, currentCategory)],
+              components: [getItemsSelectRow(filteredItems),
+                new ActionRowBuilder().addComponents(
+                  new ButtonBuilder()
+                    .setCustomId('back_to_start')
+                    .setLabel('🔙 Back to Start')
+                    .setStyle(ButtonStyle.Secondary)
+                )
+              ]
+            });
+          }
+        } else if (i.customId === 'back_to_start') {
+          // Show start screen
+          const startEmbed = new EmbedBuilder()
+            .setTitle('🛍️ Welcome to Dumz Paradise')
+            .setImage('https://dumzparadise.com/shopheader.png')
+            .setColor(0xf7931e)
+            .setDescription('Tap below to browse categories and build your basket.');
+
+          const startBtn = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+              .setCustomId('start_shopping')
+              .setLabel('🛒 Start Shopping')
+              .setStyle(ButtonStyle.Success)
+          );
+
+          currentCategory = null;
+          currentItem = null;
+
+          await i.update({ embeds: [startEmbed], components: [startBtn] });
+        } else if (i.customId === 'cancel_checkout') {
+          // Cancel checkout and show basket summary again
+          if (basket.length === 0) {
+            await i.update({
+              embeds: [getBasketSummaryEmbed()],
+              components: [
+                new ActionRowBuilder().addComponents(
+                  new ButtonBuilder()
+                    .setCustomId('continue_shopping')
+                    .setLabel('🛍️ Continue Shopping')
+                    .setStyle(ButtonStyle.Primary)
+                )
+              ]
+            });
+          } else {
+            await i.update({
+              embeds: [getBasketSummaryEmbed()],
+              components: getBasketActionRow()
+            });
+          }
+        } else if (i.customId === 'clear_basket') {
+          basket.length = 0;
           await i.update({
             embeds: [getBasketSummaryEmbed()],
             components: [
@@ -431,61 +451,48 @@ module.exports = {
               )
             ]
           });
-        } else {
-          await i.update({
-            embeds: [getBasketSummaryEmbed()],
-            components: getBasketActionRow()
+        } else if (i.customId === 'view_orders') {
+          const [orders] = await client.database_connection.query(
+            'SELECT * FROM shop_orders WHERE user_id = ? ORDER BY order_date DESC LIMIT 5',
+            [userId]
+          );
+
+          if (!orders.length) {
+            return i.reply({ content: '📦 No orders found.', ephemeral: true });
+          }
+
+          const orderMessages = orders.map(order => {
+            const items = JSON.parse(order.items)
+              .map(it => `• ${it.name} (${it.price} 💠 x${it.quantity})`)
+              .join('\n');
+            return `🧾 **Order on <t:${Math.floor(new Date(order.order_date).getTime() / 1000)}:R>**\n${items}\n💵 Total: ${order.total.toFixed(2)} Dumz Dollars\n`;
           });
+
+          // Optionally add a clear orders button
+          const actionRow = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+              .setCustomId('clear_orders')
+              .setLabel('🗑️ Clear Orders')
+              .setStyle(ButtonStyle.Danger)
+          );
+
+          return i.reply({
+            content: `📜 Your last ${orders.length} order(s):\n\n${orderMessages.join('\n')}`,
+            ephemeral: true,
+            components: [actionRow]
+          });
+        } else if (i.customId === 'clear_orders') {
+          await client.database_connection.query(
+            'DELETE FROM shop_orders WHERE user_id = ?',
+            [userId]
+          );
+          return i.reply({ content: '🗑️ Your order history has been cleared.', ephemeral: true });
         }
-      } else if (i.customId === 'clear_basket') {
-        basket.length = 0;
-        await i.update({
-          embeds: [getBasketSummaryEmbed()],
-          components: [
-            new ActionRowBuilder().addComponents(
-              new ButtonBuilder()
-                .setCustomId('continue_shopping')
-                .setLabel('🛍️ Continue Shopping')
-                .setStyle(ButtonStyle.Primary)
-            )
-          ]
-        });
-      } else if (i.customId === 'view_orders') {
-        const [orders] = await client.database_connection.query(
-          'SELECT * FROM shop_orders WHERE user_id = ? ORDER BY order_date DESC LIMIT 5',
-          [userId]
-        );
-
-        if (!orders.length) {
-          return i.reply({ content: '📦 No orders found.', ephemeral: true });
+      } catch (err) {
+        console.error('[SHOP INTERACTION ERROR]', err);
+        if (!i.replied && !i.deferred) {
+          await i.reply({ content: '❌ Something went wrong handling this interaction.', ephemeral: true });
         }
-
-        const orderMessages = orders.map(order => {
-          const items = JSON.parse(order.items)
-            .map(it => `• ${it.name} (${it.price} 💠 x${it.quantity})`)
-            .join('\n');
-          return `🧾 **Order on <t:${Math.floor(new Date(order.order_date).getTime() / 1000)}:R>**\n${items}\n💵 Total: ${order.total.toFixed(2)} Dumz Dollars\n`;
-        });
-
-        // Optionally add a clear orders button
-        const actionRow = new ActionRowBuilder().addComponents(
-          new ButtonBuilder()
-            .setCustomId('clear_orders')
-            .setLabel('🗑️ Clear Orders')
-            .setStyle(ButtonStyle.Danger)
-        );
-
-        return i.reply({
-          content: `📜 Your last ${orders.length} order(s):\n\n${orderMessages.join('\n')}`,
-          ephemeral: true,
-          components: [actionRow]
-        });
-      } else if (i.customId === 'clear_orders') {
-        await client.database_connection.query(
-          'DELETE FROM shop_orders WHERE user_id = ?',
-          [userId]
-        );
-        return i.reply({ content: '🗑️ Your order history has been cleared.', ephemeral: true });
       }
     });
   }
