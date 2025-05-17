@@ -1,4 +1,10 @@
+const [serverRows] = await client.database_connection.query(
+  'SELECT shop_channel_id FROM servers WHERE id = ? LIMIT 1',
+  [player.server_id]
+);
 
+const shopChannelId = serverRows?.[0]?.shop_channel_id;
+const shopChannel = client.channels.cache.get(shopChannelId);
 
 const {
   SlashCommandBuilder,
@@ -16,7 +22,7 @@ module.exports = {
 
   async execute(interaction, client) {
     const userId = interaction.user.id;
-    const shopChannel = client.channels.cache.get('1370810336113987594');
+    const shopChannel = client.channels.cache.get('137810336113987594');
 
     if (!shopChannel) {
       return interaction.reply({ content: '❌ Shop channel not found.', ephemeral: true });
