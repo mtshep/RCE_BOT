@@ -48,7 +48,11 @@ module.exports = {
       new StringSelectMenuBuilder()
         .setCustomId('select_category')
         .setPlaceholder('🧺 Choose a category')
-        .addOptions(categories.map(c => ({ label: c, value: c, emoji: '🧺' })))
+        .addOptions(
+          categories
+            .filter(c => typeof c === 'string' && c.trim().length > 0)
+            .map(c => ({ label: c, value: c, emoji: '🧺' }))
+        )
     );
     await shopChannel.send({ content: '🧭 Select a category:', components: [categorySelect] });
 
@@ -149,6 +153,9 @@ module.exports = {
           label: String(s.name),
           value: String(s.identifier)
         }));
+        if (!options.length) {
+          return i.reply({ content: '❌ No servers available for delivery.', ephemeral: true });
+        }
         const serverMenu = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
             .setCustomId('checkout_servers')
