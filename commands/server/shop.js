@@ -95,6 +95,7 @@ module.exports = {
       const options = categoryItems
         .filter(item =>
           typeof item.id === 'number' &&
+          !Number.isNaN(item.id) &&
           typeof item.displayName === 'string' &&
           item.displayName.trim().length > 0
         )
