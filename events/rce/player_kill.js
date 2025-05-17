@@ -320,7 +320,7 @@ async function send_kill_feed(
     await client.functions.send_embed(
       client,
       current_server.kill_feeds_channel_id,
-      `🔫 DumzParadise Bot - New Death`,
+      `🔫 DumzParadise Bot - New Kill`,
       '',
       [
         { name: 'Killer', value: `👤 ${killer_name}`, inline: true },
