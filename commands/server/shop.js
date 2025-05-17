@@ -218,6 +218,10 @@ module.exports = {
                   .setLabel('🧭 Select Another Category')
                   .setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder()
+                  .setCustomId('back_to_categories')
+                  .setLabel('📂 Back to Categories')
+                  .setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder()
                   .setCustomId('back_to_start')
                   .setLabel('🔙 Back to Start')
                   .setStyle(ButtonStyle.Secondary)
@@ -402,6 +406,10 @@ module.exports = {
                     .setLabel('🧭 Select Another Category')
                     .setStyle(ButtonStyle.Secondary),
                   new ButtonBuilder()
+                    .setCustomId('back_to_categories')
+                    .setLabel('📂 Back to Categories')
+                    .setStyle(ButtonStyle.Secondary),
+                  new ButtonBuilder()
                     .setCustomId('back_to_start')
                     .setLabel('🔙 Back to Start')
                     .setStyle(ButtonStyle.Secondary)
@@ -410,18 +418,6 @@ module.exports = {
             });
           }
         } else if (i.customId === 'back_to_start') {
-        else if (i.customId === 'select_another_category') {
-          currentCategory = null;
-          currentItem = null;
-          await i.update({
-            embeds: [new EmbedBuilder()
-              .setTitle('🛍️ Browse Categories')
-              .setDescription('Select a category to view its items.')
-              .setColor(0xf7931e)
-            ],
-            components: [getCategorySelectRow()]
-          });
-        }
           // Show start screen
           const startEmbed = new EmbedBuilder()
             .setTitle('🛍️ Welcome to Dumz Paradise')
@@ -440,6 +436,17 @@ module.exports = {
           currentItem = null;
 
           await i.update({ embeds: [startEmbed], components: [startBtn] });
+        } else if (i.customId === 'select_another_category') {
+          currentCategory = null;
+          currentItem = null;
+          await i.update({
+            embeds: [new EmbedBuilder()
+              .setTitle('🛍️ Browse Categories')
+              .setDescription('Select a category to view its items.')
+              .setColor(0xf7931e)
+            ],
+            components: [getCategorySelectRow()]
+          });
         } else if (i.customId === 'cancel_checkout') {
           // Cancel checkout and show basket summary again
           if (basket.length === 0) {
