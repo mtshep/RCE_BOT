@@ -114,7 +114,7 @@ module.exports = {
         });
       }
 
-      if (pages[page].items[0]?.image) {
+      if (pages[page].items[0]?.image?.startsWith('http')) {
         embed.setImage(pages[page].items[0].image);
       }
 
@@ -144,11 +144,22 @@ module.exports = {
       );
     };
 
-    await interaction.followUp({
-      embeds: [renderEmbed(currentPage)],
-      components: [renderSelectMenu(currentPage), renderButtons()],
-      ephemeral: true,
-    });
+    const shopChannel = client.channels.cache.get('1370810336113987594');
+    if (shopChannel) {
+      await shopChannel.send({
+        embeds: [renderEmbed(currentPage)],
+        components: [renderSelectMenu(currentPage), renderButtons()],
+      });
+      await interaction.followUp({
+        content: '🛍️ The shop has been opened in <#1370810336113987594>',
+        ephemeral: true,
+      });
+    } else {
+      await interaction.followUp({
+        content: '❌ Shop channel not found. Please contact an admin.',
+        ephemeral: true,
+      });
+    }
 
     const collector = interaction.channel.createMessageComponentCollector({
       time: 120_000,
