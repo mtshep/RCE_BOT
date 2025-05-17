@@ -29,51 +29,51 @@ module.exports = {
     }
 
     // Step 1: Fetch available servers
-    const [serverRows] = await client.database_connection.query(
-      'SELECT * FROM servers'
-    );
+    // const [serverRows] = await client.database_connection.query(
+    //   'SELECT * FROM servers'
+    // );
 
-    if (!serverRows.length) {
-      return interaction.reply({
-        content: '⚠️ No servers are available.',
-        ephemeral: true,
-      });
-    }
+    // if (!serverRows.length) {
+    //   return interaction.reply({
+    //     content: '⚠️ No servers are available.',
+    //     ephemeral: true,
+    //   });
+    // }
 
-    const serverOptions = serverRows.map(server => ({
-      label: `${server.name} (${server.identifier})`,
-      value: String(server.identifier), // use identifier as value
-    }));
+    // const serverOptions = serverRows.map(server => ({
+    //   label: `${server.name} (${server.identifier})`,
+    //   value: String(server.identifier), // use identifier as value
+    // }));
 
     // Step 2: Ask user to select servers
-    const serverSelectMenu = new ActionRowBuilder().addComponents(
-      new StringSelectMenuBuilder()
-        .setCustomId('select_servers')
-        .setPlaceholder('Select servers to apply purchases to')
-        .setMinValues(1)
-        .setMaxValues(serverOptions.length)
-        .addOptions(serverOptions)
-    );
+    // const serverSelectMenu = new ActionRowBuilder().addComponents(
+    //   new StringSelectMenuBuilder()
+    //     .setCustomId('select_servers')
+    //     .setPlaceholder('Select servers to apply purchases to')
+    //     .setMinValues(1)
+    //     .setMaxValues(serverOptions.length)
+    //     .addOptions(serverOptions)
+    // );
 
-    await interaction.reply({
-      content: '🌐 Please select one or more servers:',
-      components: [serverSelectMenu],
-      ephemeral: true,
-    });
+    // await interaction.reply({
+    //   content: '🌐 Please select one or more servers:',
+    //   components: [serverSelectMenu],
+    //   ephemeral: true,
+    // });
 
-    let selection;
-    try {
-      selection = await interaction.channel.awaitMessageComponent({
-        filter: (i) => i.user.id === userId && i.customId === 'select_servers',
-        time: 60_000,
-      });
-    } catch (err) {
-      return interaction.followUp({ content: '⏱️ Selection timed out or failed.', ephemeral: true });
-    }
+    // let selection;
+    // try {
+    //   selection = await interaction.channel.awaitMessageComponent({
+    //     filter: (i) => i.user.id === userId && i.customId === 'select_servers',
+    //     time: 60_000,
+    //   });
+    // } catch (err) {
+    //   return interaction.followUp({ content: '⏱️ Selection timed out or failed.', ephemeral: true });
+    // }
 
-    const selectedServerIdentifiers = selection.values;
+    // const selectedServerIdentifiers = selection.values;
 
-    await selection.update({ content: '✅ Servers selected! Loading shop...', components: [] });
+    // await selection.update({ content: '✅ Servers selected! Loading shop...', components: [] });
 
     const player = playerRows[0];
 
@@ -114,9 +114,8 @@ module.exports = {
         });
       }
 
-      if (pages[page].items[0]?.image?.startsWith('http')) {
-        embed.setImage(pages[page].items[0].image);
-      }
+      const previewImage = pages[page].items.find(item => item.image?.startsWith('http'))?.image;
+      if (previewImage) embed.setImage(previewImage);
 
       return embed;
     };
@@ -150,12 +149,12 @@ module.exports = {
         embeds: [renderEmbed(currentPage)],
         components: [renderSelectMenu(currentPage), renderButtons()],
       });
-      await interaction.followUp({
+      await interaction.reply({
         content: '🛍️ The shop has been opened in <#1370810336113987594>',
         ephemeral: true,
       });
     } else {
-      await interaction.followUp({
+      await interaction.reply({
         content: '❌ Shop channel not found. Please contact an admin.',
         ephemeral: true,
       });
@@ -183,12 +182,39 @@ module.exports = {
         const selectedId = parseInt(i.values[0]);
         const item = items.find(it => it.id === selectedId);
         basket.push(item);
-        await i.reply({ content: `🛍️ Added **${item.name}** to basket!`, ephemeral: true });
+        await i.reply({ content: `✅ **${item.displayName}** added to your basket. Use 💸 Checkout when ready.`, ephemeral: true });
       } else if (i.customId === 'checkout') {
         const total = basket.reduce((sum, item) => sum + item.price, 0);
         if (player.currency < total) {
           return i.reply({ content: `❌ Not enough Dumz Dollars! You need ${total}, but only have ${player.currency}.`, ephemeral: true });
         }
+
+        // Ask user to select servers for delivery
+        const [serverRows] = await client.database_connection.query('SELECT * FROM servers');
+        const serverOptions = serverRows.map(server => ({
+          label: `${server.name} (${server.identifier})`,
+          value: String(server.identifier),
+        }));
+        const serverSelectRow = new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId('checkout_select_servers')
+            .setPlaceholder('Select servers to deliver purchases to')
+            .setMinValues(1)
+            .setMaxValues(serverOptions.length)
+            .addOptions(serverOptions)
+        );
+        await i.reply({
+          content: '📦 Please select the server(s) where you want your items delivered:',
+          components: [serverSelectRow],
+          ephemeral: true,
+        });
+
+        const serverSelection = await i.channel.awaitMessageComponent({
+          filter: (c) => c.user.id === userId && c.customId === 'checkout_select_servers',
+          time: 60_000,
+        });
+        const selectedServerIdentifiers = serverSelection.values;
+        await serverSelection.update({ content: '✅ Servers selected. Completing your order...', components: [] });
 
         // Deduct currency
         await client.database_connection.query(
