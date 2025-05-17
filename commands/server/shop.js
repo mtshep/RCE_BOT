@@ -1,3 +1,5 @@
+
+
 const {
   SlashCommandBuilder,
   ActionRowBuilder,
@@ -9,170 +11,202 @@ const {
 
 module.exports = {
   data: new SlashCommandBuilder()
-    .setName('DumzzParadiseStore')
+    .setName('shop')
     .setDescription('Browse and buy items using Dumz Dollars'),
 
   async execute(interaction, client) {
     const userId = interaction.user.id;
+    const shopChannel = client.channels.cache.get('1370810336113987594');
 
-    // Fetch player
+    if (!shopChannel) {
+      return interaction.reply({ content: '❌ Shop channel not found.', ephemeral: true });
+    }
+
     const [playerRows] = await client.database_connection.query(
       'SELECT * FROM players WHERE discord_id = ?',
       [userId]
     );
+
     if (!playerRows.length) {
       return interaction.reply({ content: '⚠️ You must be linked to use the shop.', ephemeral: true });
     }
+
     const player = playerRows[0];
 
-    // Fetch items
     const [items] = await client.database_connection.query(
       'SELECT * FROM shop_items WHERE available_on_shop = TRUE'
     );
+
     if (!items.length) {
-      return interaction.reply({ content: '🛫 No items for sale.', ephemeral: true });
+      return interaction.reply({ content: '🛒 No items found in the shop.', ephemeral: true });
     }
 
     const categories = [...new Set(items.map(i => i.category))];
-    const shopChannel = client.channels.cache.get('1370810336113987594');
-    if (!shopChannel) return interaction.reply({ content: '❌ Shop channel not found.', ephemeral: true });
 
     await interaction.reply({
       content: '🛍️ Welcome to the **Dumz Paradise** shop!',
-      embeds: [new EmbedBuilder().setImage('https://dumzparadise.com/shopheader.png')],
+      embeds: [new EmbedBuilder().setImage('https://cdn.dumzparadise.com/shop-banner.png')],
       ephemeral: true,
     });
 
-    // Category selector
     const categorySelect = new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder()
         .setCustomId('select_category')
-        .setPlaceholder('🧺 Choose a category')
-        .addOptions(
-          categories
-            .filter(c => typeof c === 'string' && c.trim().length > 0)
-            .map(c => ({ label: c, value: c, emoji: '🧺' }))
-        )
+        .setPlaceholder('🌴 Select a product category')
+        .addOptions(categories.map(cat => ({
+          label: cat,
+          value: cat,
+          emoji: '🧺',
+        })))
     );
-    await shopChannel.send({ content: '🧭 Select a category:', components: [categorySelect] });
+
+    await shopChannel.send({
+      content: '🏝️ Browse by category:',
+      components: [categorySelect],
+    });
 
     const basket = [];
     let basketMessage = null;
 
-    const collector = shopChannel.createMessageComponentCollector({ time: 180_000 });
+    const collector = shopChannel.createMessageComponentCollector({ time: 300000 });
 
     collector.on('collect', async (i) => {
-      if (i.user.id !== userId) return i.reply({ content: 'This menu is not for you.', ephemeral: true });
+      if (i.user.id !== userId) {
+        return i.reply({ content: '⚠️ This menu isn’t for you.', ephemeral: true });
+      }
 
       if (i.customId === 'select_category') {
-        const category = i.values[0];
-        const filtered = items.filter(x => x.category === category);
-
+        const selected = i.values[0];
+        const filtered = items.filter(it => it.category === selected);
         await i.deferUpdate();
+
         for (const item of filtered) {
           const embed = new EmbedBuilder()
-            .setTitle(`${item.displayName || 'Item'}`)
-            .setDescription(
-              `💰 ${(typeof item.price === 'number' ? item.price.toFixed(2) : '0.00')} Dumz Dollars\n${String(item.shortName || 'No description')}`
-            )
-            .setImage(item.image?.startsWith('https://') ? item.image : null)
-            .setColor(0x00c896);
+            .setColor(0xf7931e)
+            .setTitle(item.displayName || 'Item')
+            .setDescription(`💰 ${item.price?.toFixed(2)} Dumz Dollars\n\n${item.shortName || 'No description'}`)
+            .setImage(item.image?.startsWith('http') ? item.image : null)
+            .setFooter({ text: 'Tap below to add this to your basket' });
+
           const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
               .setCustomId(`add_${item.id}`)
-              .setLabel(`Add ${String(item.displayName || 'Item')}`)
+              .setLabel(`➕ Add ${item.displayName || 'Item'}`)
               .setStyle(ButtonStyle.Primary)
           );
+
           await shopChannel.send({ embeds: [embed], components: [row] });
         }
       }
 
-      else if (i.customId.startsWith('add_')) {
-        const itemId = parseInt(i.customId.split('_')[1]);
-        const item = items.find(x => x.id === itemId);
-        basket.push(item);
-        await i.reply({ content: `✅ Added ${item.displayName} to basket!`, ephemeral: true });
+      if (i.customId.startsWith('add_')) {
+        const id = parseInt(i.customId.split('_')[1]);
+        const item = items.find(x => x.id === id);
+        if (!item) return i.reply({ content: '❌ Item not found.', ephemeral: true });
 
-        const summary = basket.map((it, idx) => `• ${it.displayName} — ${it.price} 💠`).join('\n') || 'Empty';
-        const total = basket.reduce((sum, it) => sum + it.price, 0).toFixed(2);
+        basket.push(item);
+        await i.reply({ content: `✅ Added **${item.displayName}** to your basket.`, ephemeral: true });
+
+        const summary = basket.map((it, ix) =>
+          `• ${it.displayName} — ${it.price.toFixed(2)} 💠`
+        ).join('\n');
+
+        const total = basket.reduce((s, i) => s + i.price, 0).toFixed(2);
 
         const embed = new EmbedBuilder()
           .setTitle('🧺 Your Basket')
           .setDescription(`${summary}\n\n💰 **Total:** ${total} Dumz Dollars`)
-          .setColor(0xf7931e);
+          .setColor(0x00c896);
 
-        const buttons = basket.map((item, idx) =>
-          new ButtonBuilder().setCustomId(`remove_${idx}`).setLabel(`Remove ${String(item.displayName || 'Item')}`).setStyle(ButtonStyle.Danger)
+        const controls = new ActionRowBuilder().addComponents(
+          ...basket.map((it, ix) =>
+            new ButtonBuilder()
+              .setCustomId(`remove_${ix}`)
+              .setLabel(`❌ Remove ${it.displayName}`)
+              .setStyle(ButtonStyle.Danger)
+          ).slice(0, 5) // Discord limit
         );
 
-        const rows = [new ActionRowBuilder().addComponents(buttons.slice(0, 5))];
-        rows.push(new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId('checkout').setLabel('💸 Checkout').setStyle(ButtonStyle.Success)
-        ));
+        const checkout = new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId('checkout')
+            .setLabel('💸 Checkout')
+            .setStyle(ButtonStyle.Success)
+        );
 
         if (!basketMessage) {
-          basketMessage = await shopChannel.send({ embeds: [embed], components: rows });
+          basketMessage = await shopChannel.send({ embeds: [embed], components: [controls, checkout] });
         } else {
-          await basketMessage.edit({ embeds: [embed], components: rows });
+          await basketMessage.edit({ embeds: [embed], components: [controls, checkout] });
         }
       }
 
-      else if (i.customId.startsWith('remove_')) {
-        const index = parseInt(i.customId.split('_')[1]);
-        const removed = basket.splice(index, 1)[0];
-        await i.reply({ content: `🗑️ Removed ${removed.displayName}.`, ephemeral: true });
+      if (i.customId.startsWith('remove_')) {
+        const idx = parseInt(i.customId.split('_')[1]);
+        const removed = basket.splice(idx, 1)[0];
 
-        const summary = basket.map((it, idx) => `• ${it.displayName} — ${it.price} 💠`).join('\n') || 'Empty';
-        const total = basket.reduce((sum, it) => sum + it.price, 0).toFixed(2);
+        await i.reply({ content: `🗑️ Removed **${removed.displayName}**.`, ephemeral: true });
+
+        const summary = basket.map((it, ix) =>
+          `• ${it.displayName} — ${it.price.toFixed(2)} 💠`
+        ).join('\n') || '🧺 Your basket is empty.';
+
+        const total = basket.reduce((s, i) => s + i.price, 0).toFixed(2);
+
         const embed = new EmbedBuilder()
           .setTitle('🧺 Your Basket')
           .setDescription(`${summary}\n\n💰 **Total:** ${total} Dumz Dollars`)
-          .setColor(0xf7931e);
+          .setColor(0x00c896);
 
-        const buttons = basket.map((item, idx) =>
-          new ButtonBuilder().setCustomId(`remove_${idx}`).setLabel(`Remove ${String(item.displayName || 'Item')}`).setStyle(ButtonStyle.Danger)
+        const controls = new ActionRowBuilder().addComponents(
+          ...basket.map((it, ix) =>
+            new ButtonBuilder()
+              .setCustomId(`remove_${ix}`)
+              .setLabel(`❌ Remove ${it.displayName}`)
+              .setStyle(ButtonStyle.Danger)
+          ).slice(0, 5)
         );
 
-        const rows = [new ActionRowBuilder().addComponents(buttons.slice(0, 5))];
-        rows.push(new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId('checkout').setLabel('💸 Checkout').setStyle(ButtonStyle.Success)
-        ));
+        const checkout = new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId('checkout')
+            .setLabel('💸 Checkout')
+            .setStyle(ButtonStyle.Success)
+        );
 
-        if (basketMessage) await basketMessage.edit({ embeds: [embed], components: rows });
+        if (basketMessage) {
+          await basketMessage.edit({ embeds: [embed], components: [controls, checkout] });
+        }
       }
 
-      else if (i.customId === 'checkout') {
+      if (i.customId === 'checkout') {
         const total = basket.reduce((sum, item) => sum + item.price, 0);
         if (player.currency < total) {
-          return i.reply({ content: `❌ Not enough Dumz Dollars. Need ${total}, you have ${player.currency}`, ephemeral: true });
+          return i.reply({ content: `❌ You need ${total} Dumz Dollars. You have ${player.currency}.`, ephemeral: true });
         }
 
         const [servers] = await client.database_connection.query('SELECT * FROM servers');
-        const options = servers.map(s => ({
-          label: String(s.name),
-          value: String(s.identifier)
-        }));
-        if (!options.length) {
-          return i.reply({ content: '❌ No servers available for delivery.', ephemeral: true });
-        }
-        const serverMenu = new ActionRowBuilder().addComponents(
+        const menu = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
-            .setCustomId('checkout_servers')
-            .setPlaceholder('Select servers')
-            .addOptions(options)
+            .setCustomId('select_server')
+            .setPlaceholder('📦 Select servers to deliver to')
+            .addOptions(servers.map(s => ({
+              label: s.name,
+              value: s.identifier
+            })))
             .setMinValues(1)
-            .setMaxValues(options.length)
+            .setMaxValues(servers.length)
         );
 
-        await i.reply({ content: '📦 Where should we deliver?', components: [serverMenu], ephemeral: true });
+        await i.reply({ content: '📍 Choose where to deliver your items:', components: [menu], ephemeral: true });
 
         const selection = await i.channel.awaitMessageComponent({
-          filter: x => x.user.id === userId && x.customId === 'checkout_servers',
+          filter: x => x.user.id === userId && x.customId === 'select_server',
           time: 60000
         });
 
-        const selectedServers = selection.values;
-        await selection.update({ content: '✅ Order confirmed. Processing...', components: [] });
+        const selected = selection.values;
+        await selection.update({ content: '🚚 Delivering your order...', components: [] });
 
         await client.database_connection.query(
           'UPDATE players SET currency = currency - ? WHERE id = ?',
@@ -181,23 +215,19 @@ module.exports = {
 
         for (const item of basket) {
           if (item.reward_type === 'kit') {
-            for (const s of selectedServers) {
+            for (const sid of selected) {
               try {
-                await client.rce.servers.command(s, `giveto "${player.display_name}" "${item.shortname}" ${item.quantity}`);
+                await client.rce.servers.command(sid, `giveto "${player.display_name}" "${item.shortname}" ${item.quantity}`);
               } catch (err) {
-                console.error(`[RCE ERROR] ${s}`, err);
+                console.error('RCE failed for', sid, err);
               }
             }
           }
         }
 
-        if (basketMessage) {
-          await basketMessage.delete().catch(() => {});
-          basketMessage = null;
-        }
-
         basket.length = 0;
-        return i.followUp({ content: '✅ All items delivered! Thank you for shopping Dumz Paradise.', ephemeral: true });
+        if (basketMessage) await basketMessage.delete().catch(() => {});
+        await i.followUp({ content: '✅ Your order has been delivered. Thanks for shopping Dumz Paradise!', ephemeral: true });
       }
     });
   }
