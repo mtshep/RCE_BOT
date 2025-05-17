@@ -49,6 +49,13 @@ module.exports = {
 
     const basket = [];
 
+    // Check if user has existing orders
+    const [existingOrders] = await client.database_connection.query(
+      'SELECT COUNT(*) as count FROM orders WHERE user_id = ?',
+      [userId]
+    );
+    const hasOrders = existingOrders[0].count > 0;
+
     const embed = new EmbedBuilder()
       .setTitle('🛍️ Welcome to Dumz Paradise')
       .setImage('https://dumzparadise.com/shopheader.png')
@@ -59,7 +66,13 @@ module.exports = {
       new ButtonBuilder()
         .setCustomId('start_shopping')
         .setLabel('🛒 Start Shopping')
-        .setStyle(ButtonStyle.Success)
+        .setStyle(ButtonStyle.Success),
+      ...(hasOrders ? [
+        new ButtonBuilder()
+          .setCustomId('view_orders')
+          .setLabel('📦 View Orders')
+          .setStyle(ButtonStyle.Secondary)
+      ] : [])
     );
 
     const mainMessage = await shopChannel.send({ embeds: [embed], components: [startButton] });
@@ -375,13 +388,24 @@ module.exports = {
             .setColor(0xf7931e)
             .setDescription('Tap below to browse categories and build your basket.');
 
+          // Re-check if user has orders after checkout
+          const [existingOrders2] = await client.database_connection.query(
+            'SELECT COUNT(*) as count FROM orders WHERE user_id = ?',
+            [userId]
+          );
+          const hasOrders2 = existingOrders2[0].count > 0;
           const startBtn = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
               .setCustomId('start_shopping')
               .setLabel('🛒 Start Shopping')
-              .setStyle(ButtonStyle.Success)
+              .setStyle(ButtonStyle.Success),
+            ...(hasOrders2 ? [
+              new ButtonBuilder()
+                .setCustomId('view_orders')
+                .setLabel('📦 View Orders')
+                .setStyle(ButtonStyle.Secondary)
+            ] : [])
           );
-
           await mainMessage.edit({ embeds: [startEmbed], components: [startBtn] });
         } else if (i.customId === 'back_to_categories') {
           if (!currentCategory) {
@@ -426,11 +450,23 @@ module.exports = {
             .setColor(0xf7931e)
             .setDescription('Tap below to browse categories and build your basket.');
 
+          // Re-check if user has orders
+          const [existingOrders2] = await client.database_connection.query(
+            'SELECT COUNT(*) as count FROM orders WHERE user_id = ?',
+            [userId]
+          );
+          const hasOrders2 = existingOrders2[0].count > 0;
           const startBtn = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
               .setCustomId('start_shopping')
               .setLabel('🛒 Start Shopping')
-              .setStyle(ButtonStyle.Success)
+              .setStyle(ButtonStyle.Success),
+            ...(hasOrders2 ? [
+              new ButtonBuilder()
+                .setCustomId('view_orders')
+                .setLabel('📦 View Orders')
+                .setStyle(ButtonStyle.Secondary)
+            ] : [])
           );
 
           currentCategory = null;
