@@ -61,10 +61,15 @@ module.exports = {
       ephemeral: true,
     });
 
-    const selection = await interaction.channel.awaitMessageComponent({
-      filter: (i) => i.user.id === userId && i.customId === 'select_servers',
-      time: 60_000,
-    });
+    let selection;
+    try {
+      selection = await interaction.channel.awaitMessageComponent({
+        filter: (i) => i.user.id === userId && i.customId === 'select_servers',
+        time: 60_000,
+      });
+    } catch (err) {
+      return interaction.followUp({ content: '⏱️ Selection timed out or failed.', ephemeral: true });
+    }
 
     const selectedServerIdentifiers = selection.values;
 
@@ -100,8 +105,8 @@ module.exports = {
 
       for (const item of pages[page].items.slice(0, 10)) {
         embed.addFields({
-          name: `${item.name} - ${item.price} 💠`,
-          value: item.description || item.shortname || 'No description',
+          name: `${item.displayName} - ${item.price} 💠`,
+          value: item.shortName || 'No description',
         });
       }
 
@@ -115,7 +120,7 @@ module.exports = {
           .setPlaceholder('Select an item to add to basket')
           .addOptions(
             pages[page].items.slice(0, 25).map(item => ({
-              label: item.name,
+              label: item.displayName,
               value: item.id.toString(),
               description: `Price: ${item.price} 💠`,
             }))
