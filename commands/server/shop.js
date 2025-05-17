@@ -210,8 +210,13 @@ module.exports = {
           const filteredItems = items.filter(it => it.category === selectedCategory);
           await i.update({
             embeds: [getItemsListEmbed(filteredItems, selectedCategory)],
-            components: [getItemsSelectRow(filteredItems),
+            components: [
+              getItemsSelectRow(filteredItems),
               new ActionRowBuilder().addComponents(
+                new ButtonBuilder()
+                  .setCustomId('select_another_category')
+                  .setLabel('🧭 Select Another Category')
+                  .setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder()
                   .setCustomId('back_to_start')
                   .setLabel('🔙 Back to Start')
@@ -389,8 +394,13 @@ module.exports = {
             const filteredItems = items.filter(it => it.category === currentCategory);
             await i.update({
               embeds: [getItemsListEmbed(filteredItems, currentCategory)],
-              components: [getItemsSelectRow(filteredItems),
+              components: [
+                getItemsSelectRow(filteredItems),
                 new ActionRowBuilder().addComponents(
+                  new ButtonBuilder()
+                    .setCustomId('select_another_category')
+                    .setLabel('🧭 Select Another Category')
+                    .setStyle(ButtonStyle.Secondary),
                   new ButtonBuilder()
                     .setCustomId('back_to_start')
                     .setLabel('🔙 Back to Start')
@@ -400,6 +410,18 @@ module.exports = {
             });
           }
         } else if (i.customId === 'back_to_start') {
+        else if (i.customId === 'select_another_category') {
+          currentCategory = null;
+          currentItem = null;
+          await i.update({
+            embeds: [new EmbedBuilder()
+              .setTitle('🛍️ Browse Categories')
+              .setDescription('Select a category to view its items.')
+              .setColor(0xf7931e)
+            ],
+            components: [getCategorySelectRow()]
+          });
+        }
           // Show start screen
           const startEmbed = new EmbedBuilder()
             .setTitle('🛍️ Welcome to Dumz Paradise')
