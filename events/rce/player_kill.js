@@ -11,6 +11,14 @@ module.exports = {
   async execute(data, rce, client) {
     try {
       const { server, killer, victim } = data; // Destructure data for clarity
+      // Handle suicide (killer and victim are the same)
+      if (killer.name === victim.name) {
+        await client.functions.log(
+          'info',
+          `\x1b[38;5;208m[${server.identifier}]\x1b[0m \x1b[31;1m[SUICIDE]\x1b[0m \x1b[33;1m${victim.name}\x1b[0m took themselves out.`
+        );
+        return;
+      }
       // Log kill event only if killer is a player
       if (killer.type === PlayerKillType.Player) {
         await client.functions.log(
