@@ -45,10 +45,14 @@ module.exports = {
         return; // No further processing for NPC death
       }
 
-      // Handle NPC deaths
+      // Handle Entity deaths (skip certain entities)
       if (killer.type === PlayerKillType.Entity) {
-        await handle_entity_death(client, server, victim, current_server);
-        return; // No further processing for NPC death
+        // Skip entities like Bear, Landmine etc.
+        const skipEntities = ['Bear', 'Landmine', 'Fire'];
+        if (!skipEntities.includes(killer.name)) {
+          await handle_entity_death(client, server, victim, current_server);
+        }
+        return; // Always stop further processing for Entity kills
       }
 
       // Check if either the killer or victim is ignored
