@@ -242,7 +242,7 @@ async function handle_entity_death(client, server, victim, current_server) {
     await client.functions.send_embed(
       client,
       current_server.kill_feeds_channel_id,
-      `${server.identifier} - New NPC Death`,
+      `${server.identifier} - New NPC Kill`,
       '',
       [
         { name: 'Killer', value: `👤 A Scientist`, inline: true },
