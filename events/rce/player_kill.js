@@ -11,6 +11,18 @@ module.exports = {
   async execute(data, rce, client) {
     try {
       const { server, killer, victim } = data; // Destructure data for clarity
+      // Ignore system or malformed NPC kill events with embedded say commands
+      if (
+        killer.name.includes('Executing console') ||
+        killer.name.includes('<color') ||
+        killer.name.toLowerCase().includes('scientist')
+      ) {
+        await client.functions.log(
+          'info',
+          `Ignored malformed NPC/system killer: '${killer.name}'`
+        );
+        return;
+      }
       const current_server = await client.functions.get_server(
         client,
         data.server.identifier
