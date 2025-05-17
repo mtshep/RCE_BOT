@@ -28,53 +28,6 @@ module.exports = {
       });
     }
 
-    // Step 1: Fetch available servers
-    // const [serverRows] = await client.database_connection.query(
-    //   'SELECT * FROM servers'
-    // );
-
-    // if (!serverRows.length) {
-    //   return interaction.reply({
-    //     content: '⚠️ No servers are available.',
-    //     ephemeral: true,
-    //   });
-    // }
-
-    // const serverOptions = serverRows.map(server => ({
-    //   label: `${server.name} (${server.identifier})`,
-    //   value: String(server.identifier), // use identifier as value
-    // }));
-
-    // Step 2: Ask user to select servers
-    // const serverSelectMenu = new ActionRowBuilder().addComponents(
-    //   new StringSelectMenuBuilder()
-    //     .setCustomId('select_servers')
-    //     .setPlaceholder('Select servers to apply purchases to')
-    //     .setMinValues(1)
-    //     .setMaxValues(serverOptions.length)
-    //     .addOptions(serverOptions)
-    // );
-
-    // await interaction.reply({
-    //   content: '🌐 Please select one or more servers:',
-    //   components: [serverSelectMenu],
-    //   ephemeral: true,
-    // });
-
-    // let selection;
-    // try {
-    //   selection = await interaction.channel.awaitMessageComponent({
-    //     filter: (i) => i.user.id === userId && i.customId === 'select_servers',
-    //     time: 60_000,
-    //   });
-    // } catch (err) {
-    //   return interaction.followUp({ content: '⏱️ Selection timed out or failed.', ephemeral: true });
-    // }
-
-    // const selectedServerIdentifiers = selection.values;
-
-    // await selection.update({ content: '✅ Servers selected! Loading shop...', components: [] });
-
     const player = playerRows[0];
 
     // Get all available items
@@ -88,77 +41,43 @@ module.exports = {
 
     // Group by category
     const categories = [...new Set(items.map(item => item.category))];
-    const pages = categories.map(category => ({
-      category,
-      items: items.filter(item => item.category === category),
-    }));
 
-    let currentPage = 0;
-    const basket = [];
-
-    const renderEmbed = (page) => {
-      const embed = new EmbedBuilder()
-        .setTitle(`🏝️ Dumz Paradise Market`)
-        .setDescription(
-          `🧾 Category: **${pages[page].category}**\n💰 Balance: **${player.currency.toFixed(2)} Dumz Dollars**`
-        )
-        .setColor(0x00c896)
-        .setThumbnail('https://cdn.dumzparadise.com/logo.png')
-        .setFooter({ text: `Page ${page + 1} of ${pages.length} • Tap to browse` });
-
-      const items = pages[page].items.slice(0, 10);
-
-      for (const item of items) {
-        const tag = item.limited_offer ? ' ⏳ Limited Offer' : '';
-        const imageMarkup = item.image?.startsWith('http') ? `\n![item](${item.image})` : '';
-        embed.addFields({
-          name: `🛒 ${item.displayName}${tag} — ${item.price.toFixed(2)} 💠`,
-          value: `${item.shortName || 'No description'}${imageMarkup}`,
-        });
-      }
-
-      return embed;
-    };
-
-    const renderSelectMenu = (page) => {
-      return new ActionRowBuilder().addComponents(
-        new StringSelectMenuBuilder()
-          .setCustomId('select_item')
-          .setPlaceholder('Select an item to add to basket')
-          .addOptions(
-            pages[page].items.slice(0, 25).map(item => ({
-              label: item.displayName,
-              value: item.id.toString(),
-              description: `Price: ${item.price} 💠`,
-            }))
-          )
-      );
-    };
-
-    const renderButtons = () => {
-      return new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId('prev').setLabel('⬅️ Prev').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('checkout').setLabel('💸 Checkout').setStyle(ButtonStyle.Success),
-        new ButtonBuilder().setCustomId('next').setLabel('Next ➡️').setStyle(ButtonStyle.Secondary)
-      );
-    };
+    // Send banner embed
+    await interaction.reply({
+      content: '🛍️ Welcome to the **Dumz Paradise** shop!',
+      embeds: [
+        new EmbedBuilder().setImage('https://cdn.dumzparadise.com/shop-banner.png'),
+      ],
+      ephemeral: true,
+    });
 
     const shopChannel = client.channels.cache.get('1370810336113987594');
-    if (shopChannel) {
-      await shopChannel.send({
-        embeds: [renderEmbed(currentPage)],
-        components: [renderSelectMenu(currentPage), renderButtons()],
-      });
-      await interaction.reply({
-        content: '🛍️ The shop has been opened in <#1370810336113987594>',
-        ephemeral: true,
-      });
-    } else {
-      await interaction.reply({
+    if (!shopChannel) {
+      return interaction.followUp({
         content: '❌ Shop channel not found. Please contact an admin.',
         ephemeral: true,
       });
     }
+
+    // Send category selection menu
+    const categorySelectMenu = new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId('select_category')
+        .setPlaceholder('Choose a category')
+        .addOptions(
+          categories.map(category => ({
+            label: category,
+            value: category,
+            emoji: '🧺',
+          }))
+        )
+    );
+    await shopChannel.send({
+      content: 'Select a category to browse:',
+      components: [categorySelectMenu],
+    });
+
+    const basket = [];
 
     const collector = interaction.channel.createMessageComponentCollector({
       time: 120_000,
@@ -166,23 +85,41 @@ module.exports = {
     });
 
     collector.on('collect', async (i) => {
-      if (i.customId === 'next') {
-        currentPage = (currentPage + 1) % pages.length;
-        await i.update({
-          embeds: [renderEmbed(currentPage)],
-          components: [renderSelectMenu(currentPage), renderButtons()],
-        });
-      } else if (i.customId === 'prev') {
-        currentPage = (currentPage - 1 + pages.length) % pages.length;
-        await i.update({
-          embeds: [renderEmbed(currentPage)],
-          components: [renderSelectMenu(currentPage), renderButtons()],
-        });
-      } else if (i.customId === 'select_item') {
-        const selectedId = parseInt(i.values[0]);
-        const item = items.find(it => it.id === selectedId);
+      if (i.customId === 'select_category') {
+        const selectedCategory = i.values[0];
+        const categoryItems = items.filter(item => item.category === selectedCategory);
+        
+        const embeds = categoryItems.map(item =>
+          new EmbedBuilder()
+            .setColor(0x00c896)
+            .setTitle(item.displayName)
+            .setDescription(`💰 **${item.price.toFixed(2)} Dumz Dollars**\n\n${item.shortName || 'No description'}`)
+            .setImage(item.image?.startsWith('http') ? item.image : null)
+            .setFooter({ text: 'Click below to add to basket.' })
+        );
+
+        const buttons = categoryItems.map(item =>
+          new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+              .setCustomId(`add_${item.id}`)
+              .setLabel(`Add ${item.displayName}`)
+              .setStyle(ButtonStyle.Primary)
+          )
+        );
+
+        for (let j = 0; j < embeds.length; j++) {
+          await shopChannel.send({
+            embeds: [embeds[j]],
+            components: [buttons[j]],
+          });
+        }
+
+        await i.deferUpdate();
+      } else if (i.customId.startsWith('add_')) {
+        const itemId = parseInt(i.customId.split('_')[1]);
+        const item = items.find(it => it.id === itemId);
         basket.push(item);
-        await i.reply({ content: `✅ **${item.displayName}** added to your basket. Use 💸 Checkout when ready.`, ephemeral: true });
+        await i.reply({ content: `✅ **${item.displayName}** added to basket!`, ephemeral: true });
       } else if (i.customId === 'checkout') {
         const total = basket.reduce((sum, item) => sum + item.price, 0);
         if (player.currency < total) {
