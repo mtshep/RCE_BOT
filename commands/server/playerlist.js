@@ -33,7 +33,7 @@ module.exports = {
         .setDescription(`**Server:** ${server}\n**Online:** ${players.length}`)
         .addFields({
           name: 'Players',
-          value: players.join(', ') || 'No players online',
+          value: players.map(p => `• ${p}`).join('\n') || 'No players online',
         })
         .setColor(0x00c896)
         .setFooter({ text: `Page ${index + 1} of ${serverNames.length}` });

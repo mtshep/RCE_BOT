@@ -11,17 +11,15 @@ module.exports = {
   async execute(data, rce, client) {
     try {
       const { server, killer, victim } = data; // Destructure data for clarity
-      // Log kill event
-      await client.functions.log(
-        'info',
-        `\x1b[38;5;208m[${
-          server.identifier
-        }]\x1b[0m \x1b[32;1m[KILL]\x1b[0m \x1b[32;1m${
-          killer.type === 'npc' ? 'A Scientist' : killer.name
-        }\x1b[0m Killed \x1b[38;5;214m${
-          victim.type === 'npc' ? 'A Scientist' : victim.name
-        }\x1b[0m!`
-      );
+      // Log kill event only if killer is a player
+      if (killer.type === PlayerKillType.Player) {
+        await client.functions.log(
+          'info',
+          `\x1b[38;5;208m[${
+            server.identifier
+          }]\x1b[0m \x1b[32;1m[KILL]\x1b[0m \x1b[32;1m${killer.name}\x1b[0m Killed \x1b[38;5;214m${victim.name}\x1b[0m!`
+        );
+      }
 
       const current_server = await client.functions.get_server(
         client,
