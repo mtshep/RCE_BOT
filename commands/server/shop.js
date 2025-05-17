@@ -20,7 +20,7 @@ module.exports = {
       'SELECT * FROM players WHERE discord_id = ?',
       [userId]
     );
-    if (!playerRows.lenågth) {
+    if (!playerRows.length) {
       return interaction.reply({ content: '⚠️ You must be linked to use the shop.', ephemeral: true });
     }
     const player = playerRows[0];
