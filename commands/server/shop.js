@@ -218,10 +218,6 @@ module.exports = {
                   .setLabel('🧭 Select Another Category')
                   .setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder()
-                  .setCustomId('back_to_categories')
-                  .setLabel('📂 Back to Categories')
-                  .setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder()
                   .setCustomId('back_to_start')
                   .setLabel('🔙 Back to Start')
                   .setStyle(ButtonStyle.Secondary)
