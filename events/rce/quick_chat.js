@@ -47,9 +47,39 @@ async function handle_quick_chat_message(
   switch (message) {
     case QuickChat.COMBAT_WereUnderAttack:
       await client.functions.get_player_info(client, ign, server);
+      if (!current_server.chat_logs_channel_id) {
+        await client.functions.log('error', 'chat_logs_channel_id is undefined');
+        return;
+      }
+
+      await client.functions.send_embed(
+        client,
+        current_server.chat_logs_channel_id,
+        `💬 Quick Chat from ${ign}`,
+        `Server: ${server.identifier}`,
+        [
+          { name: 'Message', value: message, inline: false },
+        ],
+        'https://cdn.dumzparadise.com/chat.png'
+      );
       break;
     case QuickChat.NEED_Wood:
       await client.functions.handle_kit(client, ign, current_server, server);
+      if (!current_server.chat_logs_channel_id) {
+        await client.functions.log('error', 'chat_logs_channel_id is undefined');
+        return;
+      }
+
+      await client.functions.send_embed(
+        client,
+        current_server.chat_logs_channel_id,
+        `💬 Quick Chat from ${ign}`,
+        `Server: ${server.identifier}`,
+        [
+          { name: 'Message', value: message, inline: false },
+        ],
+        'https://cdn.dumzparadise.com/chat.png'
+      );
       break;
     case QuickChat.NEED_MetalFragments:
       await client.functions.handle_vip_kit(
@@ -57,6 +87,21 @@ async function handle_quick_chat_message(
         ign,
         current_server,
         server
+      );
+      if (!current_server.chat_logs_channel_id) {
+        await client.functions.log('error', 'chat_logs_channel_id is undefined');
+        return;
+      }
+
+      await client.functions.send_embed(
+        client,
+        current_server.chat_logs_channel_id,
+        `💬 Quick Chat from ${ign}`,
+        `Server: ${server.identifier}`,
+        [
+          { name: 'Message', value: message, inline: false },
+        ],
+        'https://cdn.dumzparadise.com/chat.png'
       );
       break;
     case QuickChat.QUESTIONS_WantToTrade:
@@ -74,6 +119,21 @@ async function handle_quick_chat_message(
         'Outpost',
         server
       );
+      if (!current_server.chat_logs_channel_id) {
+        await client.functions.log('error', 'chat_logs_channel_id is undefined');
+        return;
+      }
+
+      await client.functions.send_embed(
+        client,
+        current_server.chat_logs_channel_id,
+        `💬 Quick Chat from ${ign}`,
+        `Server: ${server.identifier}`,
+        [
+          { name: 'Message', value: message, inline: false },
+        ],
+        'https://cdn.dumzparadise.com/chat.png'
+      );
       break;
     case QuickChat.QUESTIONS_CouldYouHelpMe:
       if (client.functions.is_empty(current_server.bandit)) {
@@ -89,6 +149,21 @@ async function handle_quick_chat_message(
         current_server.bandit,
         'Bandit Camp',
         server
+      );
+      if (!current_server.chat_logs_channel_id) {
+        await client.functions.log('error', 'chat_logs_channel_id is undefined');
+        return;
+      }
+
+      await client.functions.send_embed(
+        client,
+        current_server.chat_logs_channel_id,
+        `💬 Quick Chat from ${ign}`,
+        `Server: ${server.identifier}`,
+        [
+          { name: 'Message', value: message, inline: false },
+        ],
+        'https://cdn.dumzparadise.com/chat.png'
       );
       break;
   }
