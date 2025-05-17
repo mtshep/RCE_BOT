@@ -106,16 +106,16 @@ module.exports = {
         .setThumbnail('https://cdn.dumzparadise.com/logo.png')
         .setFooter({ text: `Page ${page + 1} of ${pages.length} • Tap to browse` });
 
-      for (const item of pages[page].items.slice(0, 10)) {
+      const items = pages[page].items.slice(0, 10);
+
+      for (const item of items) {
         const tag = item.limited_offer ? ' ⏳ Limited Offer' : '';
+        const imageMarkup = item.image?.startsWith('http') ? `\n![item](${item.image})` : '';
         embed.addFields({
           name: `🛒 ${item.displayName}${tag} — ${item.price.toFixed(2)} 💠`,
-          value: item.shortName || 'No description',
+          value: `${item.shortName || 'No description'}${imageMarkup}`,
         });
       }
-
-      const previewImage = pages[page].items.find(item => item.image?.startsWith('http'))?.image;
-      if (previewImage) embed.setImage(previewImage);
 
       return embed;
     };
