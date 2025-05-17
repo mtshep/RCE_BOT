@@ -72,13 +72,15 @@ module.exports = {
         for (const item of filtered) {
           const embed = new EmbedBuilder()
             .setTitle(`${item.displayName || 'Item'}`)
-            .setDescription(`${(item.price ? `💰 ${item.price.toFixed(2)} Dumz Dollars` : '')}\n${item.shortName || 'No description'}`)
+            .setDescription(
+              `💰 ${(typeof item.price === 'number' ? item.price.toFixed(2) : '0.00')} Dumz Dollars\n${String(item.shortName || 'No description')}`
+            )
             .setImage(item.image?.startsWith('https://') ? item.image : null)
             .setColor(0x00c896);
           const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
               .setCustomId(`add_${item.id}`)
-              .setLabel(`${'Add ' + (item.displayName || 'Item')}`)
+              .setLabel(`Add ${String(item.displayName || 'Item')}`)
               .setStyle(ButtonStyle.Primary)
           );
           await shopChannel.send({ embeds: [embed], components: [row] });
@@ -100,7 +102,7 @@ module.exports = {
           .setColor(0xf7931e);
 
         const buttons = basket.map((item, idx) =>
-          new ButtonBuilder().setCustomId(`remove_${idx}`).setLabel(`${'Remove ' + (item.displayName || 'Item')}`).setStyle(ButtonStyle.Danger)
+          new ButtonBuilder().setCustomId(`remove_${idx}`).setLabel(`Remove ${String(item.displayName || 'Item')}`).setStyle(ButtonStyle.Danger)
         );
 
         const rows = [new ActionRowBuilder().addComponents(buttons.slice(0, 5))];
@@ -128,7 +130,7 @@ module.exports = {
           .setColor(0xf7931e);
 
         const buttons = basket.map((item, idx) =>
-          new ButtonBuilder().setCustomId(`remove_${idx}`).setLabel(`${'Remove ' + (item.displayName || 'Item')}`).setStyle(ButtonStyle.Danger)
+          new ButtonBuilder().setCustomId(`remove_${idx}`).setLabel(`Remove ${String(item.displayName || 'Item')}`).setStyle(ButtonStyle.Danger)
         );
 
         const rows = [new ActionRowBuilder().addComponents(buttons.slice(0, 5))];
