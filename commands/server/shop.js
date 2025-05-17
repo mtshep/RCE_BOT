@@ -28,15 +28,15 @@ module.exports = {
 
     const [serverRows] = await client.database_connection.query(
       'SELECT shop_channel_id FROM servers WHERE id = ? LIMIT 1',
-      [player.server_id]
+      [player.server]
     );
 
     const shopChannelId = serverRows?.[0]?.shop_channel_id;
-    const shopChannel = client.channels.cache.get(shopChannelId);
-
-    if (!shopChannel) {
-      return interaction.reply({ content: '❌ Shop channel not found.', ephemeral: true });
+    if (!shopChannelId) {
+      console.error(`[SHOP ERROR] No shop_channel_id found for server ID: ${player.server}`);
+      return interaction.reply({ content: '❌ Shop channel not configured for this server.', ephemeral: true });
     }
+    const shopChannel = client.channels.cache.get(shopChannelId);
 
 
     const [items] = await client.database_connection.query(
