@@ -98,16 +98,24 @@ module.exports = {
 
     const renderEmbed = (page) => {
       const embed = new EmbedBuilder()
-        .setTitle(`🛒 ${pages[page].category} Shop`)
-        .setDescription(`Select an item to add to your basket.\nYour Dumz Balance: **${player.currency}**`)
-        .setFooter({ text: `Page ${page + 1} of ${pages.length}` })
-        .setColor('Green');
+        .setTitle(`🏝️ Dumz Paradise Market`)
+        .setDescription(
+          `🧾 Category: **${pages[page].category}**\n💰 Balance: **${player.currency.toFixed(2)} Dumz Dollars**`
+        )
+        .setColor(0x00c896)
+        .setThumbnail('https://cdn.dumzparadise.com/logo.png')
+        .setFooter({ text: `Page ${page + 1} of ${pages.length} • Tap to browse` });
 
       for (const item of pages[page].items.slice(0, 10)) {
+        const tag = item.limited_offer ? ' ⏳ Limited Offer' : '';
         embed.addFields({
-          name: `${item.displayName} - ${item.price} 💠`,
+          name: `🛒 ${item.displayName}${tag} — ${item.price.toFixed(2)} 💠`,
           value: item.shortName || 'No description',
         });
+      }
+
+      if (pages[page].items[0]?.image) {
+        embed.setImage(pages[page].items[0].image);
       }
 
       return embed;
@@ -131,8 +139,8 @@ module.exports = {
     const renderButtons = () => {
       return new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId('prev').setLabel('⬅️ Prev').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('checkout').setLabel('✅ Checkout').setStyle(ButtonStyle.Success),
-        new ButtonBuilder().setCustomId('next').setLabel('➡️ Next').setStyle(ButtonStyle.Secondary)
+        new ButtonBuilder().setCustomId('checkout').setLabel('💸 Checkout').setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId('next').setLabel('Next ➡️').setStyle(ButtonStyle.Secondary)
       );
     };
 
