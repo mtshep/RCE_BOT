@@ -360,7 +360,7 @@ module.exports = {
           };
 
           await client.database_connection.query(
-            'INSERT INTO shop_orders (user_id, total, items, order_date) VALUES (?, ?, ?, ?)',
+            'INSERT INTO orders (user_id, total, items, order_date) VALUES (?, ?, ?, ?)',
             [orderData.user_id, orderData.total, orderData.items, orderData.order_date]
           );
 
@@ -483,7 +483,7 @@ module.exports = {
           });
         } else if (i.customId === 'view_orders') {
           const [orders] = await client.database_connection.query(
-            'SELECT * FROM shop_orders WHERE user_id = ? ORDER BY order_date DESC LIMIT 5',
+            'SELECT * FROM orders WHERE user_id = ? ORDER BY order_date DESC LIMIT 5',
             [userId]
           );
 
@@ -513,7 +513,7 @@ module.exports = {
           });
         } else if (i.customId === 'clear_orders') {
           await client.database_connection.query(
-            'DELETE FROM shop_orders WHERE user_id = ?',
+            'DELETE FROM orders WHERE user_id = ?',
             [userId]
           );
           return i.reply({ content: '🗑️ Your order history has been cleared.', ephemeral: true });
