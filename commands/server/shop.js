@@ -279,7 +279,14 @@ module.exports = {
           }
 
           const [servers] = await client.database_connection.query('SELECT * FROM servers');
-          if (!servers.length) {
+          // Only include servers with valid name and identifier fields
+          const validServers = servers.filter(s =>
+            typeof s.name === 'string' &&
+            typeof s.identifier === 'string' &&
+            s.name.trim().length > 0 &&
+            s.identifier.trim().length > 0
+          );
+          if (!validServers.length) {
             return i.reply({ content: '❌ No servers available for delivery.', ephemeral: true });
           }
 
@@ -287,12 +294,12 @@ module.exports = {
             new StringSelectMenuBuilder()
               .setCustomId('select_server')
               .setPlaceholder('📦 Select servers to deliver to')
-              .addOptions(servers.map(s => ({
+              .addOptions(validServers.map(s => ({
                 label: s.name,
                 value: s.identifier
               })))
               .setMinValues(1)
-              .setMaxValues(servers.length)
+              .setMaxValues(validServers.length)
           );
 
           await i.update({
