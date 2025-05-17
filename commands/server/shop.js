@@ -27,7 +27,7 @@ module.exports = {
     const player = playerRows[0];
 
     const [serverRows] = await client.database_connection.query(
-      'SELECT shop_channel_id FROM servers WHERE id = ? LIMIT 1',
+      'SELECT shop_channel_id FROM servers WHERE server_id = ? LIMIT 1',
       [player.server]
     );
 
