@@ -207,10 +207,33 @@ module.exports = {
           const selectedCategory = i.values[0];
           currentCategory = selectedCategory;
           currentItem = null;
+
           const filteredItems = items.filter(it => it.category === selectedCategory);
+
+          console.log('[SHOP] Selected Category:', selectedCategory);
+          console.log('[SHOP] Matching Items:', filteredItems);
+
+          if (!filteredItems.length) {
+            return i.reply({
+              content: '⚠️ No items found for this category.',
+              ephemeral: true
+            });
+          }
+
+          let selectRow;
+          try {
+            selectRow = getItemsSelectRow(filteredItems);
+          } catch (err) {
+            console.error('[SHOP ERROR] Failed to build select menu:', err);
+            return i.reply({
+              content: '❌ Something went wrong building the item list.',
+              ephemeral: true
+            });
+          }
+
           await i.update({
             embeds: [getItemsListEmbed(filteredItems, selectedCategory)],
-            components: [getItemsSelectRow(filteredItems),
+            components: [selectRow,
               new ActionRowBuilder().addComponents(
                 new ButtonBuilder()
                   .setCustomId('back_to_start')
