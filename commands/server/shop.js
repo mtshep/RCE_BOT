@@ -9,7 +9,7 @@ const {
 
 module.exports = {
   data: new SlashCommandBuilder()
-    .setName('Dumzz Paradise Store')
+    .setName('DumzzParadiseStore')
     .setDescription('Browse and buy items using Dumz Dollars'),
 
   async execute(interaction, client) {
