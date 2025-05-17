@@ -67,9 +67,9 @@ module.exports = {
         await i.deferUpdate();
         for (const item of filtered) {
           const embed = new EmbedBuilder()
-            .setTitle(item.displayName)
+            .setTitle(item.displayName || 'Item')
             .setDescription([
-              `💰 ${item.price?.toFixed(2) || '0.00'} Dumz Dollars`,
+              `💰 ${(item.price?.toFixed(2) || '0.00')} Dumz Dollars`,
               item.shortName ? item.shortName : 'No description'
             ].join('\n'))
             .setImage(item.image?.startsWith('https://') ? item.image : null)
@@ -77,7 +77,7 @@ module.exports = {
           const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
               .setCustomId(`add_${item.id}`)
-              .setLabel(`Add to Basket`)
+              .setLabel(`Add ${item.displayName || 'Item'}`)
               .setStyle(ButtonStyle.Primary)
           );
           await shopChannel.send({ embeds: [embed], components: [row] });
@@ -99,7 +99,7 @@ module.exports = {
           .setColor(0xf7931e);
 
         const buttons = basket.map((item, idx) =>
-          new ButtonBuilder().setCustomId(`remove_${idx}`).setLabel(`Remove ${item.displayName}`).setStyle(ButtonStyle.Danger)
+          new ButtonBuilder().setCustomId(`remove_${idx}`).setLabel(`Remove ${item.displayName || 'Item'}`).setStyle(ButtonStyle.Danger)
         );
 
         const rows = [new ActionRowBuilder().addComponents(buttons.slice(0, 5))];
@@ -127,7 +127,7 @@ module.exports = {
           .setColor(0xf7931e);
 
         const buttons = basket.map((item, idx) =>
-          new ButtonBuilder().setCustomId(`remove_${idx}`).setLabel(`Remove ${item.displayName}`).setStyle(ButtonStyle.Danger)
+          new ButtonBuilder().setCustomId(`remove_${idx}`).setLabel(`Remove ${item.displayName || 'Item'}`).setStyle(ButtonStyle.Danger)
         );
 
         const rows = [new ActionRowBuilder().addComponents(buttons.slice(0, 5))];
