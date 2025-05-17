@@ -11,7 +11,7 @@ module.exports = {
         .setRequired(true))
     .addStringOption(option =>
       option.setName('item')
-        .setDescription('Item shortname (e.g., rifle.ak)')
+        .setDescription('Item shortName (e.g., rifle.ak)')
         .setRequired(true))
     .addIntegerOption(option =>
       option.setName('amount')

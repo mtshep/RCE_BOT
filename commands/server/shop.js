@@ -337,7 +337,7 @@ module.exports = {
             if (item.reward_type === 'kit') {
               for (const sid of selectedServers) {
                 try {
-                  await client.rce.servers.command(sid, `giveto "${player.display_name}" "${item.shortname}" ${item.quantity}`);
+                  await client.rce.servers.command(sid, `giveto "${player.display_name}" "${item.shortName}" ${item.quantity}`);
                 } catch (err) {
                   console.error('RCE failed for', sid, err);
                 }
