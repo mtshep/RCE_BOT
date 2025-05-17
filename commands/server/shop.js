@@ -20,7 +20,7 @@ module.exports = {
       'SELECT * FROM players WHERE discord_id = ?',
       [userId]
     );
-    if (!playerRows.length) {
+    if (!playerRows.lenågth) {
       return interaction.reply({ content: '⚠️ You must be linked to use the shop.', ephemeral: true });
     }
     const player = playerRows[0];
@@ -68,7 +68,10 @@ module.exports = {
         for (const item of filtered) {
           const embed = new EmbedBuilder()
             .setTitle(item.displayName)
-            .setDescription(`💰 ${item.price.toFixed(2)} Dumz Dollars\n${item.shortName || 'No description'}`)
+            .setDescription([
+              `💰 ${item.price?.toFixed(2) || '0.00'} Dumz Dollars`,
+              item.shortName ? item.shortName : 'No description'
+            ].join('\n'))
             .setImage(item.image?.startsWith('https://') ? item.image : null)
             .setColor(0x00c896);
           const row = new ActionRowBuilder().addComponents(
