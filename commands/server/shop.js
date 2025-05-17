@@ -104,29 +104,32 @@ module.exports = {
         .setColor(0xf7931e);
     }
 
-    function getItemsSelectRow(categoryItems) {
-      const options = categoryItems
+    // Paginated version of getItemsSelectRow
+    function getItemsSelectRow(categoryItems, page = 0) {
+      const pageSize = 25;
+      const start = page * pageSize;
+      const pagedItems = categoryItems.slice(start, start + pageSize);
+
+      const options = pagedItems
         .filter(item =>
           typeof item.id === 'number' &&
           !Number.isNaN(item.id) &&
           typeof item.displayName === 'string' &&
           item.displayName.trim().length > 0
         )
-        .map(item => {
-          return {
-            label: String(item.displayName).trim(),
-            value: String(item.id),
-            description: item.shortName
-              ? String(item.shortName).trim().substring(0, 50)
-              : undefined,
-            emoji: '📦',
-          };
-        });
+        .map(item => ({
+          label: String(item.displayName).trim(),
+          value: String(item.id),
+          description: item.shortName
+            ? String(item.shortName).trim().substring(0, 50)
+            : undefined,
+          emoji: '📦',
+        }));
 
       return new ActionRowBuilder().addComponents(
         new StringSelectMenuBuilder()
-          .setCustomId('select_item')
-          .setPlaceholder('🛒 Select an item to view')
+          .setCustomId(`select_item_page_${page}`)
+          .setPlaceholder(`🛒 Select an item (Page ${page + 1})`)
           .addOptions(options)
       );
     }
@@ -221,23 +224,36 @@ module.exports = {
           currentCategory = selectedCategory;
           currentItem = null;
           const filteredItems = items.filter(it => it.category === selectedCategory);
+          const page = 0;
+          const pageButtons = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+              .setCustomId(`items_prev_${page}`)
+              .setLabel('⬅️ Prev')
+              .setStyle(ButtonStyle.Secondary)
+              .setDisabled(true),
+            new ButtonBuilder()
+              .setCustomId(`items_next_${page}`)
+              .setLabel('➡️ Next')
+              .setStyle(ButtonStyle.Secondary)
+              .setDisabled(filteredItems.length <= 25),
+            new ButtonBuilder()
+              .setCustomId('select_another_category')
+              .setLabel('🧭 Select Another Category')
+              .setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder()
+              .setCustomId('back_to_start')
+              .setLabel('🔙 Back to Start')
+              .setStyle(ButtonStyle.Secondary)
+          );
           await i.update({
             embeds: [getItemsListEmbed(filteredItems, selectedCategory)],
-            components: [
-              getItemsSelectRow(filteredItems),
-              new ActionRowBuilder().addComponents(
-                new ButtonBuilder()
-                  .setCustomId('select_another_category')
-                  .setLabel('🧭 Select Another Category')
-                  .setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder()
-                  .setCustomId('back_to_start')
-                  .setLabel('🔙 Back to Start')
-                  .setStyle(ButtonStyle.Secondary)
-              )
-            ]
+            components: [getItemsSelectRow(filteredItems, page), pageButtons]
           });
-        } else if (i.customId === 'select_item') {
+        } else if (i.customId.startsWith('select_item_page_')) {
+          // Extract page from customId
+          const match = i.customId.match(/^select_item_page_(\d+)$/);
+          const page = match ? parseInt(match[1]) : 0;
+          const filteredItems = items.filter(it => it.category === currentCategory);
           const itemId = parseInt(i.values[0]);
           const item = items.find(it => it.id === itemId);
           if (!item) {
@@ -247,6 +263,40 @@ module.exports = {
           await i.update({
             embeds: [getItemPreviewEmbed(item)],
             components: [getItemActionRow(item)]
+          });
+        } else if (i.customId.startsWith('items_next_') || i.customId.startsWith('items_prev_')) {
+          // Pagination for items select menu
+          const isNext = i.customId.startsWith('items_next_');
+          const pageMatch = i.customId.match(/_(\d+)$/);
+          let page = pageMatch ? parseInt(pageMatch[1]) : 0;
+          const filteredItems = items.filter(it => it.category === currentCategory);
+          const totalPages = Math.ceil(filteredItems.length / 25);
+          page = isNext ? page + 1 : page - 1;
+          if (page < 0) page = 0;
+          if (page >= totalPages) page = totalPages - 1;
+          const pageButtons = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+              .setCustomId(`items_prev_${page}`)
+              .setLabel('⬅️ Prev')
+              .setStyle(ButtonStyle.Secondary)
+              .setDisabled(page === 0),
+            new ButtonBuilder()
+              .setCustomId(`items_next_${page}`)
+              .setLabel('➡️ Next')
+              .setStyle(ButtonStyle.Secondary)
+              .setDisabled(page >= totalPages - 1),
+            new ButtonBuilder()
+              .setCustomId('select_another_category')
+              .setLabel('🧭 Select Another Category')
+              .setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder()
+              .setCustomId('back_to_start')
+              .setLabel('🔙 Back to Start')
+              .setStyle(ButtonStyle.Secondary)
+          );
+          await i.update({
+            embeds: [getItemsListEmbed(filteredItems, currentCategory)],
+            components: [getItemsSelectRow(filteredItems, page), pageButtons]
           });
         } else if (i.customId.startsWith('add_')) {
           const id = parseInt(i.customId.split('_')[1]);
@@ -419,27 +469,33 @@ module.exports = {
               components: [getCategorySelectRow()]
             });
           } else {
-            // Show items list for current category
+            // Show items list for current category, with pagination
             const filteredItems = items.filter(it => it.category === currentCategory);
+            const page = 0;
+            const totalPages = Math.ceil(filteredItems.length / 25);
+            const pageButtons = new ActionRowBuilder().addComponents(
+              new ButtonBuilder()
+                .setCustomId(`items_prev_${page}`)
+                .setLabel('⬅️ Prev')
+                .setStyle(ButtonStyle.Secondary)
+                .setDisabled(true),
+              new ButtonBuilder()
+                .setCustomId(`items_next_${page}`)
+                .setLabel('➡️ Next')
+                .setStyle(ButtonStyle.Secondary)
+                .setDisabled(filteredItems.length <= 25),
+              new ButtonBuilder()
+                .setCustomId('select_another_category')
+                .setLabel('🧭 Select Another Category')
+                .setStyle(ButtonStyle.Secondary),
+              new ButtonBuilder()
+                .setCustomId('back_to_start')
+                .setLabel('🔙 Back to Start')
+                .setStyle(ButtonStyle.Secondary)
+            );
             await i.update({
               embeds: [getItemsListEmbed(filteredItems, currentCategory)],
-              components: [
-                getItemsSelectRow(filteredItems),
-                new ActionRowBuilder().addComponents(
-                  new ButtonBuilder()
-                    .setCustomId('select_another_category')
-                    .setLabel('🧭 Select Another Category')
-                    .setStyle(ButtonStyle.Secondary),
-                  new ButtonBuilder()
-                    .setCustomId('back_to_categories')
-                    .setLabel('📂 Back to Categories')
-                    .setStyle(ButtonStyle.Secondary),
-                  new ButtonBuilder()
-                    .setCustomId('back_to_start')
-                    .setLabel('🔙 Back to Start')
-                    .setStyle(ButtonStyle.Secondary)
-                )
-              ]
+              components: [getItemsSelectRow(filteredItems, page), pageButtons]
             });
           }
         } else if (i.customId === 'back_to_start') {
