@@ -279,11 +279,9 @@ module.exports = {
           }
 
           const [servers] = await client.database_connection.query('SELECT * FROM servers');
-          // Only include servers with valid name and identifier fields
+          // Only include servers with valid identifier fields
           const validServers = servers.filter(s =>
-            typeof s.name === 'string' &&
             typeof s.identifier === 'string' &&
-            s.name.trim().length > 0 &&
             s.identifier.trim().length > 0
           );
           if (!validServers.length) {
@@ -295,7 +293,7 @@ module.exports = {
               .setCustomId('select_server')
               .setPlaceholder('📦 Select servers to deliver to')
               .addOptions(validServers.map(s => ({
-                label: s.name,
+                label: s.identifier,
                 value: s.identifier
               })))
               .setMinValues(1)
