@@ -145,7 +145,10 @@ module.exports = {
         }
 
         const [servers] = await client.database_connection.query('SELECT * FROM servers');
-        const options = servers.map(s => ({ label: `${s.name}`, value: s.identifier }));
+        const options = servers.map(s => ({
+          label: String(s.name),
+          value: String(s.identifier)
+        }));
         const serverMenu = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
             .setCustomId('checkout_servers')
