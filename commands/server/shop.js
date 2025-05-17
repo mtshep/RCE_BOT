@@ -575,7 +575,7 @@ module.exports = {
           });
         } else if (i.customId === 'view_orders') {
           const [orders] = await client.database_connection.query(
-            'SELECT * FROM orders WHERE user_id = ? ORDER BY order_date DESC LIMIT 5',
+            'SELECT * FROM orders WHERE user_id = ? ORDER BY order_date DESC',
             [userId]
           );
 
@@ -583,25 +583,55 @@ module.exports = {
             return i.reply({ content: '📦 No orders found.', ephemeral: true });
           }
 
-          const orderMessages = orders.map(order => {
+          let currentPage = 0;
+          const ordersPerPage = 1;
+          const totalPages = Math.ceil(orders.length / ordersPerPage);
+
+          const buildOrderEmbed = (page) => {
+            const order = orders[page];
             const items = JSON.parse(order.items)
               .map(it => `• ${it.name} (${it.price} 💠 x${it.quantity})`)
               .join('\n');
-            return `🧾 **Order on <t:${Math.floor(new Date(order.order_date).getTime() / 1000)}:R>**\n${items}\n💵 Total: ${order.total.toFixed(2)} Dumz Dollars\n`;
+            return {
+              embeds: [
+                new EmbedBuilder()
+                  .setTitle(`🧾 Order from <t:${Math.floor(new Date(order.order_date).getTime() / 1000)}:R>`)
+                  .setDescription(`${items}\n\n💵 Total: ${order.total.toFixed(2)} Dumz Dollars`)
+                  .setColor(0xf7931e)
+              ],
+              components: [
+                new ActionRowBuilder().addComponents(
+                  new ButtonBuilder()
+                    .setCustomId('prev_order')
+                    .setLabel('⬅️ Prev')
+                    .setStyle(ButtonStyle.Secondary)
+                    .setDisabled(page === 0),
+                  new ButtonBuilder()
+                    .setCustomId('next_order')
+                    .setLabel('➡️ Next')
+                    .setStyle(ButtonStyle.Secondary)
+                    .setDisabled(page >= totalPages - 1),
+                  new ButtonBuilder()
+                    .setCustomId('clear_orders')
+                    .setLabel('🗑️ Clear Orders')
+                    .setStyle(ButtonStyle.Danger)
+                )
+              ],
+              ephemeral: true
+            };
+          };
+
+          await i.reply(buildOrderEmbed(currentPage));
+
+          const orderCollector = i.channel.createMessageComponentCollector({
+            filter: int => int.user.id === userId,
+            time: 60000
           });
 
-          // Optionally add a clear orders button
-          const actionRow = new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-              .setCustomId('clear_orders')
-              .setLabel('🗑️ Clear Orders')
-              .setStyle(ButtonStyle.Danger)
-          );
-
-          return i.reply({
-            content: `📜 Your last ${orders.length} order(s):\n\n${orderMessages.join('\n')}`,
-            ephemeral: true,
-            components: [actionRow]
+          orderCollector.on('collect', async int => {
+            if (int.customId === 'prev_order') currentPage = Math.max(currentPage - 1, 0);
+            if (int.customId === 'next_order') currentPage = Math.min(currentPage + 1, totalPages - 1);
+            await int.update(buildOrderEmbed(currentPage));
           });
         } else if (i.customId === 'clear_orders') {
           await client.database_connection.query(
