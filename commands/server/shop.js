@@ -78,6 +78,7 @@ module.exports = {
     });
 
     const basket = [];
+    let basketMessage = null;
 
     const collector = interaction.channel.createMessageComponentCollector({
       time: 120_000,
@@ -88,30 +89,36 @@ module.exports = {
       if (i.customId === 'select_category') {
         const selectedCategory = i.values[0];
         const categoryItems = items.filter(item => item.category === selectedCategory);
-        
-        const embeds = categoryItems.map(item =>
-          new EmbedBuilder()
-            .setColor(0x00c896)
-            .setTitle(item.displayName)
-            .setDescription(`💰 **${item.price.toFixed(2)} Dumz Dollars**\n\n${item.shortName || 'No description'}`)
-            .setImage(item.image?.startsWith('http') ? item.image : null)
-            .setFooter({ text: 'Click below to add to basket.' })
-        );
 
-        const buttons = categoryItems.map(item =>
-          new ActionRowBuilder().addComponents(
+        const fields = categoryItems.map(item => ({
+          name: `🛒 ${item.displayName}`,
+          value: `💰 **${item.price.toFixed(2)} Dumz Dollars**\n${item.shortName || 'No description'}`,
+          inline: true,
+        }));
+
+        const embed = new EmbedBuilder()
+          .setTitle(`🛍️ ${selectedCategory} Catalogue`)
+          .setDescription(`Showing ${categoryItems.length} item(s)`)
+          .setColor(0x00c896)
+          .setThumbnail('https://cdn.dumzparadise.com/logo.png')
+          .addFields(fields.slice(0, 25)); // max 25 fields
+
+        await shopChannel.send({ embeds: [embed] });
+
+        for (const item of categoryItems) {
+          const imageEmbed = new EmbedBuilder()
+            .setImage(item.image?.startsWith('http') ? item.image : null)
+            .setColor(0x00c896)
+            .setFooter({ text: `Click below to add ${item.displayName} to your basket.` });
+
+          const button = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
               .setCustomId(`add_${item.id}`)
               .setLabel(`Add ${item.displayName}`)
               .setStyle(ButtonStyle.Primary)
-          )
-        );
+          );
 
-        for (let j = 0; j < embeds.length; j++) {
-          await shopChannel.send({
-            embeds: [embeds[j]],
-            components: [buttons[j]],
-          });
+          await shopChannel.send({ embeds: [imageEmbed], components: [button] });
         }
 
         await i.deferUpdate();
@@ -119,7 +126,71 @@ module.exports = {
         const itemId = parseInt(i.customId.split('_')[1]);
         const item = items.find(it => it.id === itemId);
         basket.push(item);
-        await i.reply({ content: `✅ **${item.displayName}** added to basket!`, ephemeral: true });
+        const basketPreview = basket
+          .map(i => `• ${i.displayName} — ${i.price.toFixed(2)} 💠`)
+          .join('\n');
+        const basketTotal = basket.reduce((sum, i) => sum + i.price, 0);
+        await i.reply({
+          content: `✅ **${item.displayName}** added to basket!\n\n🧺 **Current Basket:**\n${basketPreview}\n\n💰 **Total:** ${basketTotal.toFixed(2)} Dumz Dollars`,
+          ephemeral: true,
+        });
+        // Live persistent basket preview
+        const basketSummary = basket
+          .map(i => `• ${i.displayName} — ${i.price.toFixed(2)} 💠`)
+          .join('\n');
+        const basketTotalLive = basket.reduce((sum, i) => sum + i.price, 0).toFixed(2);
+        const basketEmbed = new EmbedBuilder()
+          .setTitle('🧺 Your Basket')
+          .setDescription(`${basketSummary}\n\n💰 **Total:** ${basketTotalLive} Dumz Dollars`)
+          .setColor(0xf7931e);
+
+        const removeButtons = basket.map((item, idx) =>
+          new ButtonBuilder()
+            .setCustomId(`remove_${idx}`)
+            .setLabel(`Remove ${item.displayName}`)
+            .setStyle(ButtonStyle.Danger)
+        );
+
+        const basketRow = new ActionRowBuilder().addComponents(removeButtons.slice(0, 5)); // Max 5 per row
+
+        if (!basketMessage) {
+          basketMessage = await shopChannel.send({
+            embeds: [basketEmbed],
+            components: [basketRow],
+          });
+        } else {
+          await basketMessage.edit({
+            embeds: [basketEmbed],
+            components: [basketRow],
+          });
+        }
+      } else if (i.customId.startsWith('remove_')) {
+        const index = parseInt(i.customId.split('_')[1]);
+        const removed = basket.splice(index, 1)[0];
+
+        const updatedBasketSummary = basket
+          .map(i => `• ${i.displayName} — ${i.price.toFixed(2)} 💠`)
+          .join('\n') || '🧺 Basket is now empty.';
+        const updatedTotal = basket.reduce((sum, i) => sum + i.price, 0).toFixed(2);
+        const updatedEmbed = new EmbedBuilder()
+          .setTitle('🧺 Your Basket')
+          .setDescription(`${updatedBasketSummary}\n\n💰 **Total:** ${updatedTotal} Dumz Dollars`)
+          .setColor(0xf7931e);
+
+        const updatedButtons = basket.map((item, idx) =>
+          new ButtonBuilder()
+            .setCustomId(`remove_${idx}`)
+            .setLabel(`Remove ${item.displayName}`)
+            .setStyle(ButtonStyle.Danger)
+        );
+        const updatedRow = new ActionRowBuilder().addComponents(updatedButtons.slice(0, 5));
+
+        await basketMessage.edit({
+          embeds: [updatedEmbed],
+          components: [updatedRow],
+        });
+
+        await i.reply({ content: `🗑️ Removed **${removed.displayName}** from your basket.`, ephemeral: true });
       } else if (i.customId === 'checkout') {
         const total = basket.reduce((sum, item) => sum + item.price, 0);
         if (player.currency < total) {
@@ -175,6 +246,12 @@ module.exports = {
           }
         }
 
+        // Clear basket and basket message before stopping collector
+        if (basketMessage) {
+          await basketMessage.delete().catch(() => {});
+          basketMessage = null;
+        }
+        basket.length = 0;
         collector.stop();
         return i.update({
           content: `✅ You successfully purchased:\n${basket.map(i => `• ${i.name} (${i.price} 💠)`).join('\n')}\nNew balance: **${player.currency - total}** 💠`,
