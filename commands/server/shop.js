@@ -91,16 +91,28 @@ module.exports = {
     }
 
     function getItemsSelectRow(categoryItems) {
+      const options = categoryItems
+        .filter(item =>
+          typeof item.id === 'number' &&
+          typeof item.displayName === 'string' &&
+          item.displayName.trim().length > 0
+        )
+        .map(item => {
+          return {
+            label: String(item.displayName).trim(),
+            value: String(item.id),
+            description: item.shortName
+              ? String(item.shortName).trim().substring(0, 50)
+              : undefined,
+            emoji: '📦',
+          };
+        });
+
       return new ActionRowBuilder().addComponents(
         new StringSelectMenuBuilder()
           .setCustomId('select_item')
           .setPlaceholder('🛒 Select an item to view')
-          .addOptions(categoryItems.map(item => ({
-            label: item.displayName || 'Item',
-            value: item.id.toString(),
-            description: item.shortName ? item.shortName.substring(0, 50) : undefined,
-            emoji: '📦',
-          })))
+          .addOptions(options)
       );
     }
 
