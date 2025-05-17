@@ -62,7 +62,8 @@ module.exports = {
         .setStyle(ButtonStyle.Success)
     );
 
-    const mainMessage = await interaction.reply({ embeds: [embed], components: [startButton], fetchReply: true });
+    const mainMessage = await shopChannel.send({ embeds: [embed], components: [startButton] });
+    await interaction.reply({ content: '🛍️ Shop opened in <#' + shopChannel.id + '>', ephemeral: true });
 
     const collector = mainMessage.createMessageComponentCollector({ time: 300000 });
 
@@ -170,6 +171,14 @@ module.exports = {
         new ButtonBuilder()
           .setCustomId('continue_shopping')
           .setLabel('🛍️ Continue Shopping')
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId('clear_basket')
+          .setLabel('🗑️ Clear Basket')
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId('view_orders')
+          .setLabel('📦 View Orders')
           .setStyle(ButtonStyle.Secondary)
       );
       return [controls, checkout];
@@ -324,6 +333,25 @@ module.exports = {
           }
         }
 
+        // Record the order
+        const orderData = {
+          user_id: userId,
+          total,
+          items: JSON.stringify(
+            basket.map(i => ({
+              name: i.displayName,
+              price: i.price,
+              quantity: i.quantity || 1,
+            }))
+          ),
+          order_date: new Date()
+        };
+
+        await client.database_connection.query(
+          'INSERT INTO shop_orders (user_id, total, items, order_date) VALUES (?, ?, ?, ?)',
+          [orderData.user_id, orderData.total, orderData.items, orderData.order_date]
+        );
+
         basket.length = 0;
 
         await i.followUp({ content: '✅ Your order has been delivered. Thanks for shopping Dumz Paradise!', ephemeral: true });
@@ -408,6 +436,55 @@ module.exports = {
             components: getBasketActionRow()
           });
         }
+      } else if (i.customId === 'clear_basket') {
+        basket.length = 0;
+        await i.update({
+          embeds: [getBasketSummaryEmbed()],
+          components: [
+            new ActionRowBuilder().addComponents(
+              new ButtonBuilder()
+                .setCustomId('continue_shopping')
+                .setLabel('🛍️ Continue Shopping')
+                .setStyle(ButtonStyle.Primary)
+            )
+          ]
+        });
+      } else if (i.customId === 'view_orders') {
+        const [orders] = await client.database_connection.query(
+          'SELECT * FROM shop_orders WHERE user_id = ? ORDER BY order_date DESC LIMIT 5',
+          [userId]
+        );
+
+        if (!orders.length) {
+          return i.reply({ content: '📦 No orders found.', ephemeral: true });
+        }
+
+        const orderMessages = orders.map(order => {
+          const items = JSON.parse(order.items)
+            .map(it => `• ${it.name} (${it.price} 💠 x${it.quantity})`)
+            .join('\n');
+          return `🧾 **Order on <t:${Math.floor(new Date(order.order_date).getTime() / 1000)}:R>**\n${items}\n💵 Total: ${order.total.toFixed(2)} Dumz Dollars\n`;
+        });
+
+        // Optionally add a clear orders button
+        const actionRow = new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId('clear_orders')
+            .setLabel('🗑️ Clear Orders')
+            .setStyle(ButtonStyle.Danger)
+        );
+
+        return i.reply({
+          content: `📜 Your last ${orders.length} order(s):\n\n${orderMessages.join('\n')}`,
+          ephemeral: true,
+          components: [actionRow]
+        });
+      } else if (i.customId === 'clear_orders') {
+        await client.database_connection.query(
+          'DELETE FROM shop_orders WHERE user_id = ?',
+          [userId]
+        );
+        return i.reply({ content: '🗑️ Your order history has been cleared.', ephemeral: true });
       }
     });
   }
