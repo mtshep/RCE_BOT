@@ -67,6 +67,6 @@ async function send_team_creation_log(
     `${server_id} - Team Created`,
     `${member_name} Has Created A Team (***${team_id}***)`,
     [],
-    'https://cdn.void-dev.co/team_created.png'
+    'https://dumzparadise.com/new.png'
   );
 }

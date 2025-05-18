@@ -125,6 +125,6 @@ async function send_team_left_log(
     `${server_id} - Team Left`,
     `${member_name} Left ${owner_name} Team (***${team_id}***)`,
     [],
-    'https://cdn.void-dev.co/team_deleted.png'
+    'https://dumzparadise.com/leave.png'
   );
 }

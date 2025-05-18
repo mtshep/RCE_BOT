@@ -75,6 +75,6 @@ async function send_team_join_log(
     `${server_id} - Team Joined`,
     `${member_name} Joined ${owner_name} Team (***${team_id}***)`,
     [],
-    'https://cdn.void-dev.co/team_joined.png'
+    'https://dumzparadise.com/left.png'
   );
 }
