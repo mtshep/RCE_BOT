@@ -16,13 +16,13 @@ module.exports = {
         );
 
         await interaction.reply({
-          content: `âœ… Updated NPC Kill Points for **${server_id}** to \`${newNpcKillPoints}\`.`,
+          content: `Updated NPC Kill Points for **${server_id}** to \`${newNpcKillPoints}\`.`,
           ephemeral: true,
         });
       } catch (error) {
         console.error(`[EDIT SETTINGS ERROR] ${error.message}`);
         await interaction.reply({
-          content: `âŒ Failed to update settings: ${error.message}`,
+          content: `Failed to update settings: ${error.message}`,
           ephemeral: true,
         });
       }
