@@ -105,7 +105,11 @@ module.exports = {
         )
       ]
     });
-    await persistentShopMessage.pin().catch(() => {});
+    try {
+      await persistentShopMessage.pin();
+    } catch (e) {
+      // Ignore pinning errors silently
+    }
     // No main collector here, main shop UI is now handled by persistent_shop_button
 
     let currentCategory = null;
