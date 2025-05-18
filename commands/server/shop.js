@@ -483,7 +483,8 @@ module.exports = {
                 const command = `giveto "${player.display_name}" "${item.shortName}" ${item.quantity}`;
                 console.log(`[SHOP DELIVERY] Sending to server ${sid}: ${command}`);
                 try {
-                  await client.rce.servers.command(sid, command);
+                  const response = await client.rce.servers.command(sid, command);
+                  console.log(`[SHOP DELIVERY RESPONSE] Server ${sid}:`, response);
                 } catch (err) {
                   console.error(`[SHOP DELIVERY ERROR] Failed on server ${sid}:`, err);
                 }
