@@ -288,7 +288,7 @@ module.exports = {
       });
     }
     // Modal pagination navigation handlers
-    else if (interaction.isButton() && interaction.customId.match(/^edit_settings_\w+_page_\d+$/)) {
+    else if (interaction.isButton() && interaction.customId.match(/^edit_settings_.+_page_\d+$/)) {
       // e.g., edit_settings_<server_id>_page_<page>
       const match = interaction.customId.match(/^edit_settings_(.+)_page_(\d+)$/);
       if (match) {
@@ -308,7 +308,7 @@ module.exports = {
     }
     // Save all settings handler (finalize)
     else if (interaction.isButton() && interaction.customId.startsWith('edit_settings_save_')) {
-      const server_id = interaction.customId.split('_')[3];
+      const server_id = interaction.customId.replace('edit_settings_save_', '');
       client.sessionEdits = client.sessionEdits || {};
       const session = client.sessionEdits[server_id];
       if (!session) {
