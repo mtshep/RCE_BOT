@@ -13,12 +13,22 @@ const getEmbed = (index) => {
 
   for (let i = 0; i < pages; i++) {
     const chunk = players.slice(i * 40, i * 40 + 40);
-    fields.push({
-      name: pages > 1 ? `Players (Page ${i + 1})` : 'Players',
-      value: chunk.length
-        ? chunk.map(p => `• ${p} — 🟢 Online`).join('\n')
-        : 'No players online',
-    });
+    const fieldValue = chunk.length
+      ? chunk.map(p => `• ${p} — 🟢 Online`).join('\n')
+      : 'No players online';
+
+    // Ensure field value does not exceed 1024 chars (Discord's limit)
+    if (fieldValue.length > 1024) {
+      fields.push({
+        name: `Players (Page ${i + 1})`,
+        value: fieldValue.slice(0, 1021) + '...',
+      });
+    } else {
+      fields.push({
+        name: `Players (Page ${i + 1})`,
+        value: fieldValue,
+      });
+    }
   }
 
   return new EmbedBuilder()
