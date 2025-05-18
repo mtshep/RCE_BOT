@@ -41,7 +41,7 @@ module.exports = {
 
     for (const row of serverRows) {
       const serverPlayers = playerRows
-        .filter(p => p.server === row.server_id)
+        .filter(p => String(p.server) === String(row.server_id))
         .map(p => p.display_name);
       servers[row.identifier] = serverPlayers;
       serverNames.push(row.identifier);
