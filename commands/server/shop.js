@@ -72,7 +72,11 @@ module.exports = {
           .setCustomId('view_orders')
           .setLabel('📦 View Orders')
           .setStyle(ButtonStyle.Secondary)
-      ] : [])
+      ] : []),
+      new ButtonBuilder()
+        .setCustomId('new_session')
+        .setLabel('🆕 New Shop Session')
+        .setStyle(ButtonStyle.Primary)
     );
 
     const mainMessage = await shopChannel.send({ embeds: [embed], components: [startButton] });
@@ -454,7 +458,11 @@ module.exports = {
                 .setCustomId('view_orders')
                 .setLabel('📦 View Orders')
                 .setStyle(ButtonStyle.Secondary)
-            ] : [])
+            ] : []),
+            new ButtonBuilder()
+              .setCustomId('new_session')
+              .setLabel('🆕 New Shop Session')
+              .setStyle(ButtonStyle.Primary)
           );
           await mainMessage.edit({ embeds: [startEmbed], components: [startBtn] });
         } else if (i.customId === 'back_to_categories') {
@@ -522,7 +530,11 @@ module.exports = {
                 .setCustomId('view_orders')
                 .setLabel('📦 View Orders')
                 .setStyle(ButtonStyle.Secondary)
-            ] : [])
+            ] : []),
+            new ButtonBuilder()
+              .setCustomId('new_session')
+              .setLabel('🆕 New Shop Session')
+              .setStyle(ButtonStyle.Primary)
           );
 
           currentCategory = null;
@@ -610,11 +622,7 @@ module.exports = {
                     .setCustomId('next_order')
                     .setLabel('➡️ Next')
                     .setStyle(ButtonStyle.Secondary)
-                    .setDisabled(page >= totalPages - 1),
-                  new ButtonBuilder()
-                    .setCustomId('clear_orders')
-                    .setLabel('🗑️ Clear Orders')
-                    .setStyle(ButtonStyle.Danger)
+                    .setDisabled(page >= totalPages - 1)
                 )
               ],
               ephemeral: true
@@ -639,6 +647,9 @@ module.exports = {
             [userId]
           );
           return i.reply({ content: '🗑️ Your order history has been cleared.', ephemeral: true });
+        } else if (i.customId === 'new_session') {
+          await mainMessage.delete();
+          return module.exports.execute(interaction, client);
         }
       } catch (err) {
         console.error('[SHOP INTERACTION ERROR]', err);
