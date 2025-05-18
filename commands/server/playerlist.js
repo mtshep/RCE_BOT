@@ -1,14 +1,12 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 
-// Mock example data if not already defined
-const servers = {
-  'Example Server': ['Player1', 'Player2', 'Player3'] // example players
-};
-const serverNames = Object.keys(servers);
+let serverNames = [];
+let servers = {};
 
 const getEmbed = (index) => {
   const server = serverNames[index];
-  const players = servers[server];
+  // Sort players alphabetically
+  const players = [...servers[server]].sort((a, b) => a.localeCompare(b));
 
   const pages = Math.ceil(players.length / 40);
   const fields = [];
@@ -17,13 +15,13 @@ const getEmbed = (index) => {
     const chunk = players.slice(i * 40, i * 40 + 40);
     fields.push({
       name: pages > 1 ? `Players (Page ${i + 1})` : 'Players',
-      value: chunk.map(p => `• ${p}`).join('\n') || 'No players online',
+      value: chunk.map(p => `• ${p} — 🟢 Online`).join('\n') || 'No players online',
     });
   }
 
   return new EmbedBuilder()
-    .setTitle(`🌴 Dumz Paradise - Online Players`)
-    .setDescription(`**Server:** ${server}\n**Online:** ${players.length}`)
+    .setTitle(`🌴 Dumz Paradise - ${players.length} Online`)
+    .setDescription(`**Server:** ${server}`)
     .addFields(fields)
     .setColor(0x00c896)
     .setFooter({ text: `Server ${index + 1} of ${serverNames.length}` });
@@ -34,8 +32,25 @@ module.exports = {
     .setName('playerlist')
     .setDescription('Shows who is online on each server'),
 
-  async execute(interaction) {
-    // Build dropdown options for server selection
+  async execute(interaction, client) {
+    const [serverRows] = await client.database_connection.query('SELECT server_id, identifier FROM servers');
+    const [playerRows] = await client.database_connection.query('SELECT display_name, server FROM players WHERE online = 1');
+
+    servers = {};
+    serverNames = [];
+
+    for (const row of serverRows) {
+      const serverPlayers = playerRows
+        .filter(p => p.server === row.server_id)
+        .map(p => p.display_name);
+      servers[row.identifier] = serverPlayers;
+      serverNames.push(row.identifier);
+    }
+
+    if (serverNames.length === 0) {
+      return interaction.reply({ content: '❌ No servers or players found.', ephemeral: true });
+    }
+
     const options = serverNames.map((name, idx) => ({
       label: name,
       value: idx.toString()
@@ -47,7 +62,7 @@ module.exports = {
         type: 3,
         custom_id: 'select_server',
         placeholder: 'Select a server',
-        options: options
+        options
       }]
     };
 
@@ -89,18 +104,11 @@ module.exports = {
 
         await i.update({ embeds: [embed], components: [navRow], ephemeral: true });
 
-        // Navigation collector for this interaction
-        const navCollector = interaction.channel.createMessageComponentCollector({
-          filter: nav => nav.user.id === interaction.user.id &&
-            (nav.customId === 'prev_server' || nav.customId === 'next_server'),
-          time: 60000
-        });
-
-        let currentIndex = index;
-        navCollector.on('collect', async nav => {
-          if (nav.customId === 'prev_server') currentIndex = Math.max(currentIndex - 1, 0);
-          if (nav.customId === 'next_server') currentIndex = Math.min(currentIndex + 1, serverNames.length - 1);
-          const newEmbed = getEmbed(currentIndex);
+        collector.on('collect', async nav => {
+          let newIndex = index;
+          if (nav.customId === 'prev_server') newIndex = Math.max(index - 1, 0);
+          if (nav.customId === 'next_server') newIndex = Math.min(index + 1, serverNames.length - 1);
+          const newEmbed = getEmbed(newIndex);
           const newRow = {
             type: 1,
             components: [
@@ -109,14 +117,14 @@ module.exports = {
                 style: 1,
                 custom_id: 'prev_server',
                 label: '⬅️ Previous',
-                disabled: currentIndex <= 0
+                disabled: newIndex <= 0
               },
               {
                 type: 2,
                 style: 1,
                 custom_id: 'next_server',
                 label: '➡️ Next',
-                disabled: currentIndex >= serverNames.length - 1
+                disabled: newIndex >= serverNames.length - 1
               }
             ]
           };
