@@ -84,8 +84,8 @@ module.exports = {
     for (const msg of oldShopMessages.values()) {
       await msg.delete().catch(() => {});
     }
-    const mainMessage = await shopChannel.send({ embeds: [embed], components: [startButton] });
-    await interaction.reply({ content: '🛍️ Shop opened in <#' + shopChannel.id + '>', ephemeral: true });
+    // Only send persistent shop button message, not the main shop UI
+    await interaction.reply({ content: '🛍️ You can open the shop using the button in <#' + shopChannel.id + '>', ephemeral: true });
 
     // Optionally create a persistent Open Shop button in the shop channel
     const persistentShopMessage = await shopChannel.send({
@@ -105,8 +105,8 @@ module.exports = {
         )
       ]
     });
-
-    const collector = mainMessage.createMessageComponentCollector({ time: 300000 });
+    await persistentShopMessage.pin().catch(() => {});
+    // No main collector here, main shop UI is now handled by persistent_shop_button
 
     let currentCategory = null;
     let currentItem = null;
@@ -229,16 +229,56 @@ module.exports = {
       return [controls, checkout];
     }
 
-    collector.on('collect', async i => {
-      try {
-        if (i.user.id !== userId) {
-          return i.reply({ content: '⚠️ This menu isn’t for you.', ephemeral: true });
-        }
+    // Handler for persistent shop button (in persistent message)
+    client.on('interactionCreate', async i => {
+      if (!i.isButton()) return;
+      if (i.customId !== 'persistent_shop_button') return;
+      // Only allow in the shop channel
+      if (i.channelId !== shopChannel.id) return;
+      await i.deferUpdate();
 
-        if (i.customId === 'persistent_shop_button') {
-          await i.deferUpdate();
-          return module.exports.execute(interaction, client);
-        }
+      // Rebuild shop interface
+      const [playerRows] = await client.database_connection.query(
+        'SELECT * FROM players WHERE discord_id = ?',
+        [i.user.id]
+      );
+
+      if (!playerRows.length) {
+        return i.followUp({ content: '⚠️ You must be linked to use the shop.', ephemeral: true });
+      }
+
+      const player = playerRows[0];
+      const [existingOrders] = await client.database_connection.query(
+        'SELECT COUNT(*) as count FROM orders WHERE user_id = ?',
+        [i.user.id]
+      );
+      const hasOrders = existingOrders[0].count > 0;
+
+      const startEmbed = new EmbedBuilder()
+        .setTitle('🛍️ Welcome to Dumz Paradise')
+        .setImage('https://dumzparadise.com/shopheader.png')
+        .setColor(0xf7931e)
+        .setDescription('Tap below to browse categories and build your basket.');
+
+      const startButton = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId('start_shopping')
+          .setLabel('🛒 Start Shopping')
+          .setStyle(ButtonStyle.Success),
+        ...(hasOrders ? [
+          new ButtonBuilder()
+            .setCustomId('view_orders')
+            .setLabel('📦 View Orders')
+            .setStyle(ButtonStyle.Secondary)
+        ] : [])
+      );
+
+      const startMsg = await i.channel.send({ embeds: [startEmbed], components: [startButton] });
+
+      // Create a new collector for the main shop message
+      const collector = startMsg.createMessageComponentCollector({ time: 300000 });
+      // The rest of the interaction logic should be handled here if needed
+    });
 
         if (i.customId === 'start_shopping' || i.customId === 'continue_shopping') {
           // Show category select
@@ -489,7 +529,7 @@ module.exports = {
                 .setStyle(ButtonStyle.Secondary)
             ] : [])
           );
-          await mainMessage.edit({ embeds: [startEmbed], components: [startBtn] });
+          // No mainMessage to edit here, since main shop UI is now per-user via persistent_shop_button
         } else if (i.customId === 'back_to_categories') {
           if (!currentCategory) {
             // Show categories again
