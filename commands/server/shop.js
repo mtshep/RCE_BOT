@@ -72,15 +72,39 @@ module.exports = {
           .setCustomId('view_orders')
           .setLabel('📦 View Orders')
           .setStyle(ButtonStyle.Secondary)
-      ] : []),
-      new ButtonBuilder()
-        .setCustomId('new_session')
-        .setLabel('🆕 New Shop Session')
-        .setStyle(ButtonStyle.Primary)
+      ] : [])
     );
 
+    // Auto-delete old shop messages from the same user
+    const recentMessages = await shopChannel.messages.fetch({ limit: 10 });
+    const oldShopMessages = recentMessages.filter(m =>
+      m.author.id === client.user.id &&
+      m.embeds[0]?.title?.includes('Welcome to Dumz Paradise')
+    );
+    for (const msg of oldShopMessages.values()) {
+      await msg.delete().catch(() => {});
+    }
     const mainMessage = await shopChannel.send({ embeds: [embed], components: [startButton] });
     await interaction.reply({ content: '🛍️ Shop opened in <#' + shopChannel.id + '>', ephemeral: true });
+
+    // Optionally create a persistent Open Shop button in the shop channel
+    const persistentShopMessage = await shopChannel.send({
+      embeds: [
+        new EmbedBuilder()
+          .setTitle('🛍️ Open Dumz Paradise Shop')
+          .setDescription('Click below to start shopping using your Dumz Dollars.')
+          .setColor(0xf7931e)
+          .setImage('https://dumzparadise.com/shopheader.png')
+      ],
+      components: [
+        new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId('persistent_shop_button')
+            .setLabel('🛍️ Open Shop')
+            .setStyle(ButtonStyle.Primary)
+        )
+      ]
+    });
 
     const collector = mainMessage.createMessageComponentCollector({ time: 300000 });
 
@@ -209,6 +233,11 @@ module.exports = {
       try {
         if (i.user.id !== userId) {
           return i.reply({ content: '⚠️ This menu isn’t for you.', ephemeral: true });
+        }
+
+        if (i.customId === 'persistent_shop_button') {
+          await i.deferUpdate();
+          return module.exports.execute(interaction, client);
         }
 
         if (i.customId === 'start_shopping' || i.customId === 'continue_shopping') {
@@ -458,11 +487,7 @@ module.exports = {
                 .setCustomId('view_orders')
                 .setLabel('📦 View Orders')
                 .setStyle(ButtonStyle.Secondary)
-            ] : []),
-            new ButtonBuilder()
-              .setCustomId('new_session')
-              .setLabel('🆕 New Shop Session')
-              .setStyle(ButtonStyle.Primary)
+            ] : [])
           );
           await mainMessage.edit({ embeds: [startEmbed], components: [startBtn] });
         } else if (i.customId === 'back_to_categories') {
@@ -530,11 +555,7 @@ module.exports = {
                 .setCustomId('view_orders')
                 .setLabel('📦 View Orders')
                 .setStyle(ButtonStyle.Secondary)
-            ] : []),
-            new ButtonBuilder()
-              .setCustomId('new_session')
-              .setLabel('🆕 New Shop Session')
-              .setStyle(ButtonStyle.Primary)
+            ] : [])
           );
 
           currentCategory = null;
@@ -647,9 +668,6 @@ module.exports = {
             [userId]
           );
           return i.reply({ content: '🗑️ Your order history has been cleared.', ephemeral: true });
-        } else if (i.customId === 'new_session') {
-          await mainMessage.delete();
-          return module.exports.execute(interaction, client);
         }
       } catch (err) {
         console.error('[SHOP INTERACTION ERROR]', err);
