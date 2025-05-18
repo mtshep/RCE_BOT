@@ -15,7 +15,9 @@ const getEmbed = (index) => {
     const chunk = players.slice(i * 40, i * 40 + 40);
     fields.push({
       name: pages > 1 ? `Players (Page ${i + 1})` : 'Players',
-      value: chunk.map(p => `• ${p} — 🟢 Online`).join('\n') || 'No players online',
+      value: chunk.length
+        ? chunk.map(p => `• ${p} — 🟢 Online`).join('\n')
+        : 'No players online',
     });
   }
 
