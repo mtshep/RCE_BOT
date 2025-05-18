@@ -7,20 +7,24 @@ module.exports = {
 
   // Asynchronous function to execute when a player respawns
   async execute(data, rce, client) {
-    await log_player_respawn(client, data.server.identifier, data.ign);
-
-    const [rows] = await client.database_connection.query(
-      'SELECT online FROM players WHERE display_name = ? AND server = ? LIMIT 1',
-      [data.ign, data.server.identifier]
+    const current_server = await client.functions.get_server(
+      client,
+      data.server.identifier
     );
 
-    if (rows.length && rows[0].online === 0) {
-      await client.stats.set_player_online_status(data.ign, data.server.identifier, true);
+    await log_player_respawn(client, data.server.identifier, data.ign);
+
+    try {
+      await client.player_stats.set_player_online_status(data.ign, data.server, true);
       await client.functions.log(
         'info',
-        `[STATUS UPDATE] Marked ${data.ign} as online (via respawn) on server ${data.server.identifier}`
+        `[PLAYER RESPAWNED] ${data.ign} marked as online in DB (Server: ${data.server.identifier})`
       );
-
+    } catch (err) {
+      await client.functions.log(
+        'error',
+        `Failed to set online status for ${data.ign}: ${err.message}`
+      );
     }
   },
 };
