@@ -515,6 +515,11 @@ module.exports = {
 
           await i.followUp({ content: '✅ Your order has been delivered. Thanks for shopping Dumz Paradise!', ephemeral: true });
 
+          // Schedule deletion of the "Delivering Your Order" embed after 5 seconds
+          setTimeout(() => {
+            i.message.delete().catch(() => {});
+          }, 5000);
+
           // Reset main message to start screen
           const startEmbed = new EmbedBuilder()
             .setTitle('🛍️ Welcome to Dumz Paradise')
