@@ -480,10 +480,12 @@ module.exports = {
           for (const item of basket) {
             if (item.reward_type === 'kit') {
               for (const sid of selectedServers) {
+                const command = `giveto "${player.display_name}" "${item.shortName}" ${item.quantity}`;
+                console.log(`[SHOP DELIVERY] Sending to server ${sid}: ${command}`);
                 try {
-                  await client.rce.servers.command(sid, `giveto "${player.display_name}" "${item.shortName}" ${item.quantity}`);
+                  await client.rce.servers.command(sid, command);
                 } catch (err) {
-                  console.error('RCE failed for', sid, err);
+                  console.error(`[SHOP DELIVERY ERROR] Failed on server ${sid}:`, err);
                 }
               }
             }
