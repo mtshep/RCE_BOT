@@ -235,56 +235,60 @@ module.exports = {
 
     // Handler for persistent shop button (in persistent message)
     client.on('interactionCreate', async i => {
-      if (!i.isButton()) return;
-      if (i.customId !== 'persistent_shop_button') return;
-      // Only allow in the shop channel
-      if (i.channelId !== shopChannel.id) return;
-      await i.deferUpdate();
+      try {
+        if (!i.isButton() && !i.isStringSelectMenu()) return;
 
-      // Rebuild shop interface
-      const [playerRows] = await client.database_connection.query(
-        'SELECT * FROM players WHERE discord_id = ?',
-        [i.user.id]
-      );
+        // Only allow in the shop channel
+        if (i.channelId !== shopChannel.id) return;
 
-      if (!playerRows.length) {
-        return i.followUp({ content: '⚠️ You must be linked to use the shop.', ephemeral: true });
-      }
+        // All your if/else logic goes here:
+        if (i.customId === 'persistent_shop_button') {
+          // Only allow in the shop channel
+          if (i.channelId !== shopChannel.id) return;
+          await i.deferUpdate();
 
-      const player = playerRows[0];
-      const [existingOrders] = await client.database_connection.query(
-        'SELECT COUNT(*) as count FROM orders WHERE user_id = ?',
-        [i.user.id]
-      );
-      const hasOrders = existingOrders[0].count > 0;
+          // Rebuild shop interface
+          const [playerRows] = await client.database_connection.query(
+            'SELECT * FROM players WHERE discord_id = ?',
+            [i.user.id]
+          );
 
-      const startEmbed = new EmbedBuilder()
-        .setTitle('🛍️ Welcome to Dumz Paradise')
-        .setImage('https://dumzparadise.com/shopheader.png')
-        .setColor(0xf7931e)
-        .setDescription('Tap below to browse categories and build your basket.');
+          if (!playerRows.length) {
+            return i.followUp({ content: '⚠️ You must be linked to use the shop.', ephemeral: true });
+          }
 
-      const startButton = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId('start_shopping')
-          .setLabel('🛒 Start Shopping')
-          .setStyle(ButtonStyle.Success),
-        ...(hasOrders ? [
-          new ButtonBuilder()
-            .setCustomId('view_orders')
-            .setLabel('📦 View Orders')
-            .setStyle(ButtonStyle.Secondary)
-        ] : [])
-      );
+          const player = playerRows[0];
+          const [existingOrders] = await client.database_connection.query(
+            'SELECT COUNT(*) as count FROM orders WHERE user_id = ?',
+            [i.user.id]
+          );
+          const hasOrders = existingOrders[0].count > 0;
 
-      const startMsg = await i.channel.send({ embeds: [startEmbed], components: [startButton] });
+          const startEmbed = new EmbedBuilder()
+            .setTitle('🛍️ Welcome to Dumz Paradise')
+            .setImage('https://dumzparadise.com/shopheader.png')
+            .setColor(0xf7931e)
+            .setDescription('Tap below to browse categories and build your basket.');
 
-      // Create a new collector for the main shop message
-      const collector = startMsg.createMessageComponentCollector({ time: 300000 });
-      // The rest of the interaction logic should be handled here if needed
-    });
+          const startButton = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+              .setCustomId('start_shopping')
+              .setLabel('🛒 Start Shopping')
+              .setStyle(ButtonStyle.Success),
+            ...(hasOrders ? [
+              new ButtonBuilder()
+                .setCustomId('view_orders')
+                .setLabel('📦 View Orders')
+                .setStyle(ButtonStyle.Secondary)
+            ] : [])
+          );
 
-        if (i.customId === 'start_shopping' || i.customId === 'continue_shopping') {
+          const startMsg = await i.channel.send({ embeds: [startEmbed], components: [startButton] });
+
+          // Create a new collector for the main shop message
+          const collector = startMsg.createMessageComponentCollector({ time: 300000 });
+          // The rest of the interaction logic should be handled here if needed
+        } else if (i.customId === 'start_shopping' || i.customId === 'continue_shopping') {
           // Show category select
           currentCategory = null;
           currentItem = null;
