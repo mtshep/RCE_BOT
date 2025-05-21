@@ -8,11 +8,23 @@ module.exports = {
   async execute(interaction) {
     try {
       const command = 'global.playerlist';
-      const result = await interaction.client.rce.command.send(
-        interaction.client.session,
-        process.env.SERVER_ID,
-        command
-      );
+
+      console.log('RCE object:', interaction.client.rce);
+      console.log('Session:', interaction.client.session);
+
+      let result;
+      if (interaction.client.rce.command && typeof interaction.client.rce.command.send === 'function') {
+        result = await interaction.client.rce.command.send(
+          interaction.client.session,
+          process.env.SERVER_ID,
+          command
+        );
+      } else {
+        result = await interaction.client.rce.servers.command(
+          process.env.SERVER_ID,
+          command
+        );
+      }
 
       console.log('📥 Server response:', result);
 
