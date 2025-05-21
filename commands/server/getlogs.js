@@ -17,8 +17,8 @@ module.exports = {
       console.log('Available client.rce methods:', Object.keys(client.rce));
       console.log('Available client.rce.servers methods:', Object.keys(client.rce.servers));
 
-      // TEMP: Simulate empty logs for now
-      const logs = []; // Replace this with the actual method when known
+      const result = await client.rce.servers._manager.command(server_id, 'global.playerlist');
+      const logs = typeof result === 'string' ? result.split('\n') : [];
 
       if (!logs || logs.length === 0) {
         await interaction.reply({
@@ -29,7 +29,7 @@ module.exports = {
       }
 
       const formatted = logs
-        .map(log => `[${log.time || 'unknown'}] ${log.message || JSON.stringify(log)}`)
+        .map(log => `• ${log}`)
         .slice(0, 50) // show up to 50 entries
         .join('\n')
         .slice(0, 1900); // respect Discord limit
