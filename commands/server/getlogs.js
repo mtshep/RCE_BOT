@@ -14,7 +14,11 @@ module.exports = {
     const server_id = interaction.options.getString('server_id');
 
     try {
-      const logs = await client.rce.servers.logs(server_id);
+      console.log('Available client.rce methods:', Object.keys(client.rce));
+      console.log('Available client.rce.servers methods:', Object.keys(client.rce.servers));
+
+      // TEMP: Simulate empty logs for now
+      const logs = []; // Replace this with the actual method when known
 
       if (!logs || logs.length === 0) {
         await interaction.reply({
