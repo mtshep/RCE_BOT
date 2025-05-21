@@ -10,12 +10,18 @@ module.exports = {
     const { server, message } = data;
     if (!server || !message) return;
 
-    // Forward live logs to Discord if a stream is active
-    if (client.consoleStreams?.get(server.identifier)) {
-      const targetChannel = await client.channels.fetch(client.consoleStreams.get(server.identifier));
-      if (targetChannel) {
-        targetChannel.send(`\`\`\`${message}\`\`\``);
-      }
+    client.serverLogs = client.serverLogs || new Map();
+    if (!client.serverLogs.has(server.identifier)) {
+      client.serverLogs.set(server.identifier, []);
     }
+
+    const logs = client.serverLogs.get(server.identifier);
+    logs.push(message);
+    if (logs.length > 100) logs.shift(); // Keep only latest 100 lines
+    client.serverLogs.set(server.identifier, logs);
+
+    // Print the last 5 lines
+    console.log(`\n[${server.identifier}] Last 5 logs:`);
+    console.log(logs.slice(-5).join('\n'));
   },
 };
