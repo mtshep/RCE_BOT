@@ -17,7 +17,7 @@ module.exports = {
       console.log('Available client.rce methods:', Object.keys(client.rce));
       console.log('Available client.rce.servers methods:', Object.keys(client.rce.servers));
 
-      const result = await client.rce.servers.command(server_id, 'global.playerlist');
+      const result = await client.rce.servers.command('DUMZ BOT - D2', 'global.playerlist');
       const logs = typeof result === 'string' ? result.split('\n') : [];
 
       if (!logs || logs.length === 0) {
