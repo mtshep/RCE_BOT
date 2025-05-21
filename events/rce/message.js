@@ -20,8 +20,6 @@ module.exports = {
     if (logs.length > 100) logs.shift(); // Keep only latest 100 lines
     client.serverLogs.set(server.identifier, logs);
 
-    // Print the last 5 lines
-    console.log(`\n[${server.identifier}] Last 5 logs:`);
-    console.log(logs.slice(-5).join('\n'));
+
   },
 };
