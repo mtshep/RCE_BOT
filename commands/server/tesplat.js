@@ -10,6 +10,7 @@ module.exports = {
 
     try {
       const server = await client.functions.get_server(client, server_id);
+      console.log('[DEBUG] get_server returned:', server);
       if (!server || !server.identifier) {
         return interaction.reply({
           content: '❌ Server not found or not initialized.',
