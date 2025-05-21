@@ -25,7 +25,7 @@ const { SlashCommandBuilder } = require('discord.js');
 
 module.exports = {
   data: new SlashCommandBuilder()
-    .setName('playerlist')
+    .setName('playerlisttest')
     .setDescription('Request and display the current player list for a Rust server'),
 
   async execute(interaction, client) {
