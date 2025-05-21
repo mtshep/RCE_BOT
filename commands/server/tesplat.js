@@ -6,12 +6,21 @@ module.exports = {
     .setDescription('Request and display the current player list for a Rust server'),
 
   async execute(interaction, client) {
-    const serverId = '7798183'; // Or dynamically retrieve based on context
+    const server_id = '7798183';
 
     try {
-      await client.rce.servers.command(serverId, 'global.playerlist');
+      const server = await client.functions.get_server(client, server_id);
+      if (!server || !server.identifier) {
+        return interaction.reply({
+          content: '❌ Server not found or not initialized.',
+          ephemeral: true
+        });
+      }
+
+      await client.rce.servers.command(server.identifier, 'global.playerlist');
+
       await interaction.reply({
-        content: '📡 Player list requested. Check the logs for results.',
+        content: `📡 Player list requested for \`${server.identifier}\`. Check the logs for results.`,
         ephemeral: true
       });
     } catch (err) {
