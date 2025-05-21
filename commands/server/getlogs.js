@@ -14,11 +14,7 @@ module.exports = {
     const server_id = interaction.options.getString('server_id');
 
     try {
-      console.log('Available client.rce methods:', Object.keys(client.rce));
-      console.log('Available client.rce.servers methods:', Object.keys(client.rce.servers));
-
-      const result = await client.rce.servers.command('7798183', 'global.playerlist');
-      const logs = typeof result === 'string' ? result.split('\n') : [];
+      const logs = client.serverLogs?.get(server_id) || [];
 
       if (!logs || logs.length === 0) {
         await interaction.reply({
@@ -28,11 +24,7 @@ module.exports = {
         return;
       }
 
-      const formatted = logs
-        .map(log => `• ${log}`)
-        .slice(0, 50) // show up to 50 entries
-        .join('\n')
-        .slice(0, 1900); // respect Discord limit
+      const formatted = logs.slice(-5).map(l => `• ${l}`).join('\n').slice(0, 1900);
 
       await interaction.reply({
         content: `📜 Logs for \`${server_id}\`:\n\`\`\`\n${formatted}\n\`\`\``,
