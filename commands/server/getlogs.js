@@ -2,8 +2,8 @@ const { SlashCommandBuilder } = require('discord.js');
 
 module.exports = {
   data: new SlashCommandBuilder()
-    .setName('getlogs')
-    .setDescription('Fetch current GPortal logs for a server')
+    .setName('liveconsole')
+    .setDescription('Stream live console logs to this channel')
     .addStringOption(option =>
       option.setName('server_id')
         .setDescription('The server identifier')
@@ -12,30 +12,20 @@ module.exports = {
 
   async execute(interaction, client) {
     const server_id = interaction.options.getString('server_id');
+    const channel = interaction.channel;
 
-    try {
-      const logs = client.serverLogs?.get(server_id) || [];
-
-      if (!logs || logs.length === 0) {
-        await interaction.reply({
-          content: `❌ No logs found for server \`${server_id}\`.`,
-          ephemeral: true,
-        });
-        return;
-      }
-
-      const formatted = logs.slice(-5).map(l => `• ${l}`).join('\n').slice(0, 1900);
-
-      await interaction.reply({
-        content: `📜 Logs for \`${server_id}\`:\n\`\`\`\n${formatted}\n\`\`\``,
-        ephemeral: true,
-      });
-    } catch (err) {
-      console.error(`[GETLOGS ERROR]`, err);
-      await interaction.reply({
-        content: `❌ Failed to fetch logs: ${err.message}`,
-        ephemeral: true,
-      });
+    client.consoleStreams = client.consoleStreams || new Map();
+    if (client.consoleStreams.has(server_id)) {
+      return interaction.reply({ content: '❌ A live console stream is already active for this server.', ephemeral: true });
     }
+
+    client.consoleStreams.set(server_id, channel.id);
+    await interaction.reply({ content: `📡 Now streaming live console logs from \`${server_id}\` to this channel.`, ephemeral: true });
+
+    // Optional: Auto-stop after 10 minutes
+    setTimeout(() => {
+      client.consoleStreams.delete(server_id);
+      channel.send(`🛑 Stopped live console stream for \`${server_id}\` (10 min timeout)`);
+    }, 10 * 60 * 1000);
   }
 };
