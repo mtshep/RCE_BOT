@@ -53,7 +53,7 @@ module.exports.registerInteractionListeners = function(client) {
     if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
       const selectedCat = i.values[0];
       const [entities] = await client.database_connection.query(
-        'SELECT * FROM entities WHERE price > 0 AND cat = ?', [selectedCat]
+        'SELECT DISTINCT cat FROM entities', [selectedCat]
       );
 
       const entityOptions = entities.slice(0, 25).map(e => ({
@@ -144,19 +144,17 @@ module.exports.registerInteractionListeners = function(client) {
         const getOptions = (page) => {
           const start = page * pageSize;
           const slicedEntities = entities.slice(start, start + pageSize);
-          const options = slicedEntities.map(e => ({
+          return slicedEntities.map(e => ({
             label: e['Entity Name'].slice(0, 100),
             description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
             value: e['entity (use this!)']
           })).slice(0, 25); // Ensure no more than 25 options
-
-          return options.length > 0 ? options : null; // Return null if no options
         };
         const selectRow = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
             .setCustomId(`spawn_select_entity_${page}`)
             .setPlaceholder(`Select an entity (Page ${page + 1}/${totalPages})`)
-            .addOptions(getOptions(page) || [{ label: 'No entities available', value: 'none' }]) // Fallback option
+            .addOptions(getOptions(page))
         );
         const navRow = new ActionRowBuilder().addComponents(
           new ButtonBuilder().setCustomId('prev_entity_page').setLabel('⬅️ Prev').setStyle(ButtonStyle.Secondary).setDisabled(page === 0),
