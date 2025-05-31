@@ -36,7 +36,8 @@ module.exports = {
     const page = 0;
     const getOptions = (p) => {
       const start = p * pageSize;
-      return entities.slice(start, start + pageSize).slice(0, 25).map(e => ({
+      // Always hard-cap to 25 options
+      return entities.slice(start, start + 25).map(e => ({
         label: e['Entity Name'].slice(0, 100),
         description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
         value: e['entity (use this!)']
@@ -99,7 +100,8 @@ module.exports.registerInteractionListeners = function(client) {
         else if (i.customId === 'next_entity_page') page = Math.min(totalPages - 1, page + 1);
         const getOptions = (p) => {
           const start = p * pageSize;
-          return entities.slice(start, start + pageSize).slice(0, 25).map(e => ({
+          // Always hard-cap to 25 options
+          return entities.slice(start, start + 25).map(e => ({
             label: e['Entity Name'].slice(0, 100),
             description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
             value: e['entity (use this!)']
