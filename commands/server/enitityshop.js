@@ -129,14 +129,14 @@ module.exports.registerInteractionListeners = function(client) {
         const totalPages = Math.ceil(entities.length / pageSize);
         if (i.customId === 'prev_entity_page') page = Math.max(0, page - 1);
         else if (i.customId === 'next_entity_page') page = Math.min(totalPages - 1, page + 1);
-        const getOptions = (p) => {
-          const start = p * pageSize;
-          // Always hard-cap to 25 options
-          return entities.slice(start, start + 25).map(e => ({
+        const getOptions = (page) => {
+          const start = page * pageSize;
+          const slicedEntities = entities.slice(start, start + pageSize);
+          return slicedEntities.map(e => ({
             label: e['Entity Name'].slice(0, 100),
             description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
             value: e['entity (use this!)']
-          }));
+          })).slice(0, 25); // Ensure no more than 25 options
         };
         const selectRow = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
