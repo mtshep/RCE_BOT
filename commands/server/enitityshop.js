@@ -27,33 +27,50 @@ module.exports = {
       return interaction.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
     }
 
+    // Get all entities in memory
     const [entities] = await client.database_connection.query(
-      'SELECT * FROM entities WHERE price > 0 LIMIT 25'
+      'SELECT * FROM entities WHERE price > 0'
     );
+    const pageSize = 25;
+    const totalPages = Math.ceil(entities.length / pageSize);
+    const page = 0;
+    const getOptions = (p) => {
+      const start = p * pageSize;
+      return entities.slice(start, start + pageSize).map(e => ({
+        label: e['Entity Name'].slice(0, 100),
+        description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
+        value: e['entity (use this!)']
+      }));
+    };
 
-    const options = entities.map(e => ({
-      label: e['Entity Name'],
-      description: `${e['entity (use this!)']} — ${e.price}💰`,
-      value: e['entity (use this!)']
-    }));
-
-    const row = new ActionRowBuilder().addComponents(
+    const selectRow = new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder()
-        .setCustomId('spawn_select_entity')
-        .setPlaceholder('Choose an entity to spawn')
-        .addOptions(options)
+        .setCustomId(`spawn_select_entity_${page}`)
+        .setPlaceholder(`Select an entity (Page ${page + 1}/${totalPages})`)
+        .addOptions(getOptions(page))
     );
 
-    await interaction.reply({ content: '🛠️ Select an entity to spawn:', components: [row], ephemeral: true });
+    const navRow = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('prev_entity_page').setLabel('⬅️ Prev').setStyle(ButtonStyle.Secondary).setDisabled(page === 0),
+      new ButtonBuilder().setCustomId('next_entity_page').setLabel('Next ➡️').setStyle(ButtonStyle.Secondary).setDisabled(totalPages <= 1)
+    );
+
+    // Store all entities and current page in ephemeral message for navigation (in production, use a cache)
+    // For now, entities are kept in memory and page is encoded in customId
+    await interaction.reply({ content: '🛠️ Select an entity to spawn:', components: [selectRow, navRow], ephemeral: true });
   }
 };
 
 module.exports.registerInteractionListeners = function(client) {
   client.on('interactionCreate', async i => {
+    // --- Paginated entity selection dropdown
     if (i.isStringSelectMenu()) {
-      if (i.customId !== 'spawn_select_entity') return;
-
+      if (!i.customId.startsWith('spawn_select_entity_')) return;
+      // The customId is spawn_select_entity_{page}
+      const pageMatch = i.customId.match(/^spawn_select_entity_(\d+)$/);
+      if (!pageMatch) return;
       const selected = i.values[0];
+      // Find the entity and show confirm button as before
       const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `entity (use this!)` = ? LIMIT 1', [selected]);
       const entity = entityRows?.[0];
       if (!entity) return i.reply({ content: '❌ Entity not found.', ephemeral: true });
@@ -65,7 +82,43 @@ module.exports.registerInteractionListeners = function(client) {
       return;
     }
 
+    // --- Pagination buttons
     if (i.isButton()) {
+      if (i.customId === 'prev_entity_page' || i.customId === 'next_entity_page') {
+        // Find the current page from the select menu's customId in the message
+        const selectMenu = i.message.components[0]?.components?.find(c => c.customId && c.customId.startsWith('spawn_select_entity_'));
+        if (!selectMenu) return;
+        const pageMatch = selectMenu.customId.match(/^spawn_select_entity_(\d+)$/);
+        if (!pageMatch) return;
+        let page = parseInt(pageMatch[1], 10);
+        // Get all entities again (in-memory cache recommended for production)
+        const [entities] = await client.database_connection.query('SELECT * FROM entities WHERE price > 0');
+        const pageSize = 25;
+        const totalPages = Math.ceil(entities.length / pageSize);
+        if (i.customId === 'prev_entity_page') page = Math.max(0, page - 1);
+        else if (i.customId === 'next_entity_page') page = Math.min(totalPages - 1, page + 1);
+        const getOptions = (p) => {
+          const start = p * pageSize;
+          return entities.slice(start, start + pageSize).map(e => ({
+            label: e['Entity Name'].slice(0, 100),
+            description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
+            value: e['entity (use this!)']
+          }));
+        };
+        const selectRow = new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId(`spawn_select_entity_${page}`)
+            .setPlaceholder(`Select an entity (Page ${page + 1}/${totalPages})`)
+            .addOptions(getOptions(page))
+        );
+        const navRow = new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setCustomId('prev_entity_page').setLabel('⬅️ Prev').setStyle(ButtonStyle.Secondary).setDisabled(page === 0),
+          new ButtonBuilder().setCustomId('next_entity_page').setLabel('Next ➡️').setStyle(ButtonStyle.Secondary).setDisabled(totalPages <= 1 || page === totalPages - 1)
+        );
+        await i.update({ components: [selectRow, navRow] });
+        return;
+      }
+      // --- Confirm entity selection
       if (!i.customId.startsWith('confirm_spawn_')) return;
 
       const entityKey = i.customId.replace('confirm_spawn_', '');
