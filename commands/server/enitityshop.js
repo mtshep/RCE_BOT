@@ -165,6 +165,24 @@ module.exports = {
       try {
         await client.rce.servers.command(player.server, command);
         await modal.reply({ content: `✅ Spawned ${entity['entity (use this!)']} at ${coords.join(', ')} for ${entity.price} Dumz Dollars.`, ephemeral: true });
+
+        // Fetch entity log channel
+        const [serverRows] = await client.database_connection.query(
+          'SELECT entities_channel_id FROM servers WHERE server_id = ? LIMIT 1',
+          [player.server]
+        );
+
+        const logChannelId = serverRows?.[0]?.entities_channel_id;
+        const logChannel = client.channels.cache.get(logChannelId);
+        if (logChannel) {
+          const logEmbed = new EmbedBuilder()
+            .setTitle('📦 Entity Purchased')
+            .setDescription(`${modal.user.tag} bought **${entity['Entity Name']}** for 💰 ${entity.price} Dumz Dollars.`)
+            .addFields({ name: 'Spawned At', value: coords.join(', '), inline: true })
+            .setColor(0x32cd32)
+            .setTimestamp();
+          logChannel.send({ embeds: [logEmbed] });
+        }
       } catch (err) {
         console.error('[ENTITYSHOP SPAWN ERROR]', err);
         await modal.reply({ content: '❌ Failed to send spawn command.', ephemeral: true });
