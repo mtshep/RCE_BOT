@@ -51,10 +51,18 @@ module.exports = {
 module.exports.registerInteractionListeners = function(client) {
   client.on('interactionCreate', async i => {
     if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
+      console.log(`[Interaction] Category selected by ${i.user.tag}: ${i.values[0]}`);
+      await i.deferReply({ ephemeral: true });
+
       const selectedCat = i.values[0];
       const [entities] = await client.database_connection.query(
         'SELECT * FROM entities WHERE price > 0 AND cat = ?', [selectedCat]
       );
+
+      if (!entities.length) {
+        console.warn(`[Warning] No entities found in category: ${selectedCat}`);
+        return i.editReply({ content: '❌ No entities found in this category.', components: [] });
+      }
 
       const entityOptions = entities.slice(0, 25).map(e => ({
         label: e['Entity Name'].slice(0, 100),
@@ -69,7 +77,6 @@ module.exports.registerInteractionListeners = function(client) {
           .addOptions(entityOptions)
       );
 
-      // Add back button row
       const backRow = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setCustomId('back_to_entity_categories')
@@ -77,10 +84,9 @@ module.exports.registerInteractionListeners = function(client) {
           .setStyle(ButtonStyle.Secondary)
       );
 
-      await i.reply({
+      await i.editReply({
         content: `🎯 Choose an entity from **${selectedCat}**:`,
-        components: [selectRow, backRow],
-        ephemeral: true
+        components: [selectRow, backRow]
       });
       return;
     }
