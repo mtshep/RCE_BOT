@@ -53,19 +53,22 @@ module.exports.registerInteractionListeners = function(client) {
     if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
       try {
         const selectedCat = i.values[0];
+        console.log('Selected category:', selectedCat); // Debug log
+
         const [entities] = await client.database_connection.query(
           'SELECT * FROM entities WHERE cat = ?', [selectedCat]
         );
+        console.log('Entities fetched:', entities); // Debug log
+
+        if (!entities.length) {
+          return i.reply({ content: '❌ No entities available in this category.', ephemeral: true });
+        }
 
         const entityOptions = entities.slice(0, 25).map(e => ({
           label: e['Entity Name'].slice(0, 100),
           description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
           value: e['entity (use this!)']
         }));
-
-        if (entityOptions.length === 0) {
-          return i.reply({ content: '❌ No entities available in this category.', ephemeral: true });
-        }
 
         const selectRow = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
@@ -87,7 +90,7 @@ module.exports.registerInteractionListeners = function(client) {
           ephemeral: true
         });
       } catch (err) {
-        console.error('Error during category selection:', err);
+        console.error('Error during category selection:', err); // Log the error
         if (!i.replied) {
           await i.reply({ content: '❌ Something went wrong while loading entities.', ephemeral: true });
         } else {
