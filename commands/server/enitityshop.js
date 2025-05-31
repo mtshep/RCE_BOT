@@ -27,7 +27,7 @@ module.exports = {
       return interaction.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
     }
 
-    const [cats] = await client.database_connection.query('SELECT DISTINCT cat FROM entities WHERE price > 0');
+    const [cats] = await client.database_connection.query('SELECT DISTINCT cat FROM entities');
     const catOptions = cats.map(c => ({
       label: c.cat.slice(0, 100),
       value: c.cat
@@ -108,7 +108,7 @@ module.exports.registerInteractionListeners = function(client) {
     if (i.isButton()) {
       // --- Back to category button
       if (i.customId === 'back_to_entity_categories') {
-        const [cats] = await client.database_connection.query('SELECT DISTINCT cat FROM entities WHERE price > 0');
+        const [cats] = await client.database_connection.query('SELECT DISTINCT cat FROM entities');
         const catOptions = cats.map(c => ({
           label: c.cat.slice(0, 100),
           value: c.cat
