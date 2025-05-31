@@ -11,12 +11,8 @@ const {
 
 module.exports = {
   data: new SlashCommandBuilder()
-    .setName('spawn')
-    .setDescription('Spawn an entity at a specified location')
-    .addStringOption(option =>
-      option.setName('entity')
-        .setDescription('Entity to spawn')
-        .setRequired(true)),
+    .setName('spawnentity')
+    .setDescription('Begin spawning an entity'),
 
   async execute(interaction, client) {
     const userId = interaction.user.id;
@@ -29,164 +25,118 @@ module.exports = {
     if (!playerRows.length) {
       return interaction.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
     }
-    const player = playerRows[0];
 
-    // Fetch shop entities with price > 0
     const [entities] = await client.database_connection.query(
-      'SELECT * FROM entities WHERE price > 0'
+      'SELECT * FROM entities WHERE price > 0 LIMIT 25'
     );
 
-    const pageSize = 5;
-    let currentPage = 0;
+    const entityOptions = entities.map((e, i) =>
+      `${i + 1}. ${e['Entity Name']} (${e['entity (use this!)']}) — ${e.price}💰`
+    ).join('\n');
 
-    // Modified: Return both embed and paged items
-    function getPageEmbed(page) {
-      const start = page * pageSize;
-      const items = entities.slice(start, start + pageSize);
-      const desc = items.map((e) =>
-        `**${e['Entity Name']}**\n\`${e['entity (use this!)']}\` — 💰 ${e.price} Dumz Dollars`
-      ).join('\n\n');
-      const embed = new EmbedBuilder()
-        .setTitle('🛒 Entity Shop')
-        .setDescription(desc || 'No items.')
-        .setFooter({ text: `Page ${page + 1}/${Math.ceil(entities.length / pageSize)}` })
-        .setColor(0x00bfff);
-      return { embed, items };
-    }
-
-    // Helper: Generate buy buttons for each entity on this page
-    function getButtonsForItems(items) {
-      const row = new ActionRowBuilder();
-      items.forEach(item => {
-        row.addComponents(
-          new ButtonBuilder()
-            .setCustomId(`buy_${item['entity (use this!)']}`)
-            .setLabel(`Buy ${item['Entity Name']}`)
-            .setStyle(ButtonStyle.Primary)
-        );
-      });
-      return row;
-    }
-
-    // Initial reply with dynamic buy buttons and nav buttons
-    const { embed, items } = getPageEmbed(currentPage);
-    await interaction.reply({
-      embeds: [embed],
-      components: [
-        getButtonsForItems(items),
+    const modal = new ModalBuilder()
+      .setCustomId('spawn_step1')
+      .setTitle('Select Entity to Spawn')
+      .addComponents(
         new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId('prev_page').setLabel('⬅️').setStyle(ButtonStyle.Secondary).setDisabled(true),
-          new ButtonBuilder().setCustomId('next_page').setLabel('➡️').setStyle(ButtonStyle.Secondary).setDisabled(entities.length <= pageSize)
+          new TextInputBuilder()
+            .setCustomId('entity_id')
+            .setLabel('Enter the entity name or number')
+            .setStyle(TextInputStyle.Short)
+            .setRequired(true)
         )
-      ],
-      ephemeral: true
-    });
+      );
 
-    const collector = interaction.channel.createMessageComponentCollector({
-      filter: i => i.user.id === userId,
-      time: 60000
-    });
-
-    collector.on('collect', async i => {
-      // Handle buy button clicks
-      if (i.customId.startsWith('buy_')) {
-        const entityKey = i.customId.replace('buy_', '');
-        const entity = entities.find(e => e['entity (use this!)'] === entityKey);
-        if (!entity) return;
-
-        const modal = new ModalBuilder()
-          .setCustomId(`confirm_${entityKey}`)
-          .setTitle(`Buy ${entity['Entity Name']}`)
-          .addComponents(
-            new ActionRowBuilder().addComponents(
-              new TextInputBuilder()
-                .setCustomId('position')
-                .setLabel('Spawn Position (x,y,z) - optional')
-                .setStyle(TextInputStyle.Short)
-                .setRequired(false)
-            )
-          );
-
-        await i.showModal(modal);
-        return;
-      }
-
-      // Handle pagination
-      await i.deferUpdate();
-      if (i.customId === 'prev_page') currentPage--;
-      if (i.customId === 'next_page') currentPage++;
-      const { embed: newEmbed, items: newItems } = getPageEmbed(currentPage);
-      await interaction.editReply({
-        embeds: [newEmbed],
-        components: [
-          getButtonsForItems(newItems),
-          new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId('prev_page').setLabel('⬅️').setStyle(ButtonStyle.Secondary).setDisabled(currentPage === 0),
-            new ButtonBuilder().setCustomId('next_page').setLabel('➡️').setStyle(ButtonStyle.Secondary).setDisabled((currentPage + 1) * pageSize >= entities.length)
-          )
-        ]
-      });
-    });
+    await interaction.reply({ content: `🛠️ Please choose an entity to spawn:\n${entityOptions}`, ephemeral: true });
+    await interaction.showModal(modal);
 
     client.on('interactionCreate', async modal => {
       if (!modal.isModalSubmit()) return;
-      if (!modal.customId.startsWith('confirm_')) return;
 
-      const entityKey = modal.customId.replace('confirm_', '');
-      const entity = entities.find(e => e['entity (use this!)'] === entityKey);
-      if (!entity) return;
-
-      const position = modal.fields.getTextInputValue('position') || '0,0,0';
-      const coords = position.split(',').map(n => parseFloat(n.trim()));
-      if (coords.length !== 3 || coords.some(isNaN)) {
-        return await modal.reply({ content: '❌ Invalid position format. Use x,y,z', ephemeral: true });
-      }
-
-      const userId = modal.user.id;
-      const [playerRows] = await client.database_connection.query(
-        'SELECT * FROM players WHERE discord_id = ?',
-        [userId]
-      );
-      if (!playerRows.length) {
-        return modal.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
-      }
-      const player = playerRows[0];
-
-      if (player.currency < entity.price) {
-        return await modal.reply({ content: `❌ You need ${entity.price} Dumz Dollars to buy this. You have ${player.currency}.`, ephemeral: true });
-      }
-
-      await client.database_connection.query(
-        'UPDATE players SET currency = currency - ? WHERE id = ?',
-        [entity.price, player.id]
-      );
-
-      const command = `entity.spawn ${entity['entity (use this!)']} ${coords.join(' ')}`;
-      try {
-        await client.rce.servers.command(player.server, command);
-        await modal.reply({ content: `✅ Spawned ${entity['entity (use this!)']} at ${coords.join(', ')} for ${entity.price} Dumz Dollars.`, ephemeral: true });
-
-        // Fetch entity log channel
-        const [serverRows] = await client.database_connection.query(
-          'SELECT entities_channel_id FROM servers WHERE server_id = ? LIMIT 1',
-          [player.server]
+      // Handle first modal submission: entity selection
+      if (modal.customId === 'spawn_step1') {
+        const input = modal.fields.getTextInputValue('entity_id').trim();
+        const [entities] = await client.database_connection.query('SELECT * FROM entities WHERE price > 0');
+        let entity = entities.find(e =>
+          e['entity (use this!)'].toLowerCase() === input.toLowerCase() ||
+          e['Entity Name'].toLowerCase() === input.toLowerCase() ||
+          (parseInt(input) > 0 && entities[parseInt(input) - 1])
         );
+        if (!entity) {
+          return modal.reply({ content: '❌ Invalid entity selection.', ephemeral: true });
+        }
 
+        const confirmBtn = new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setCustomId(`confirm_spawn_${entity['entity (use this!)']}`).setLabel('Buy & Set Location').setStyle(ButtonStyle.Success)
+        );
+        await modal.reply({ content: `Confirm purchase of **${entity['Entity Name']}** for ${entity.price}💰?`, components: [confirmBtn], ephemeral: true });
+        return;
+      }
+
+      // Handle second modal submission: spawn location
+      if (modal.customId.startsWith('spawn_location_')) {
+        const entityKey = modal.customId.replace('spawn_location_', '');
+        const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `entity (use this!)` = ? LIMIT 1', [entityKey]);
+        const entity = entityRows?.[0];
+        if (!entity) return;
+
+        const [playerRows] = await client.database_connection.query('SELECT * FROM players WHERE discord_id = ?', [modal.user.id]);
+        const player = playerRows?.[0];
+        if (!player) return modal.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
+        if (player.currency < entity.price) {
+          return modal.reply({ content: `❌ You need ${entity.price}💰. You only have ${player.currency}.`, ephemeral: true });
+        }
+
+        const pos = modal.fields.getTextInputValue('position') || '0,0,0';
+        const coords = pos.split(',').map(n => parseFloat(n.trim()));
+        if (coords.length !== 3 || coords.some(isNaN)) {
+          return modal.reply({ content: '❌ Invalid position. Use format: x,y,z', ephemeral: true });
+        }
+
+        await client.database_connection.query('UPDATE players SET currency = currency - ? WHERE id = ?', [entity.price, player.id]);
+        const command = `entity.spawn ${entity['entity (use this!)']} ${coords.join(' ')}`;
+        await client.rce.servers.command(player.server, command);
+
+        const [serverRows] = await client.database_connection.query('SELECT entities_channel_id FROM servers WHERE server_id = ? LIMIT 1', [player.server]);
         const logChannelId = serverRows?.[0]?.entities_channel_id;
         const logChannel = client.channels.cache.get(logChannelId);
         if (logChannel) {
           const logEmbed = new EmbedBuilder()
             .setTitle('📦 Entity Purchased')
-            .setDescription(`${modal.user.tag} bought **${entity['Entity Name']}** for 💰 ${entity.price} Dumz Dollars.`)
-            .addFields({ name: 'Spawned At', value: coords.join(', '), inline: true })
-            .setColor(0x32cd32)
-            .setTimestamp();
+            .setDescription(`${modal.user.tag} spawned **${entity['Entity Name']}**`)
+            .addFields({ name: 'Location', value: coords.join(', '), inline: true })
+            .setColor(0x32cd32).setTimestamp();
           logChannel.send({ embeds: [logEmbed] });
         }
-      } catch (err) {
-        console.error('[ENTITYSHOP SPAWN ERROR]', err);
-        await modal.reply({ content: '❌ Failed to send spawn command.', ephemeral: true });
+
+        await modal.reply({ content: `✅ Spawned **${entity['Entity Name']}** at ${coords.join(', ')} for ${entity.price}💰`, ephemeral: true });
+        return;
       }
+    });
+
+    client.on('interactionCreate', async button => {
+      if (!button.isButton()) return;
+      if (!button.customId.startsWith('confirm_spawn_')) return;
+
+      const entityKey = button.customId.replace('confirm_spawn_', '');
+      const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `entity (use this!)` = ? LIMIT 1', [entityKey]);
+      const entity = entityRows?.[0];
+      if (!entity) return;
+
+      const coordModal = new ModalBuilder()
+        .setCustomId(`spawn_location_${entityKey}`)
+        .setTitle(`Spawn Location for ${entity['Entity Name']}`)
+        .addComponents(
+          new ActionRowBuilder().addComponents(
+            new TextInputBuilder()
+              .setCustomId('position')
+              .setLabel('Enter spawn position (x,y,z) or leave blank')
+              .setStyle(TextInputStyle.Short)
+              .setRequired(false)
+          )
+        );
+
+      await button.showModal(coordModal);
     });
   }
 };
