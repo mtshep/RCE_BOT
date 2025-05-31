@@ -27,49 +27,62 @@ module.exports = {
       return interaction.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
     }
 
-    // Get all entities in memory
-    const [entities] = await client.database_connection.query(
-      'SELECT * FROM entities WHERE price > 0'
-    );
-    const pageSize = 25;
-    const totalPages = Math.ceil(entities.length / pageSize);
-    const page = 0;
-    const getOptions = (p) => {
-      const start = p * pageSize;
-      // Always hard-cap to 25 options
-      return entities.slice(start, start + pageSize).slice(0, 25).map(e => ({
-        label: e['Entity Name'].slice(0, 100),
-        description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
-        value: e['entity (use this!)']
-      }));
-    };
+    const [cats] = await client.database_connection.query('SELECT DISTINCT cat FROM entities WHERE price > 0');
+    const catOptions = cats.map(c => ({
+      label: c.cat.slice(0, 100),
+      value: c.cat
+    }));
 
-    const selectRow = new ActionRowBuilder().addComponents(
+    const catSelect = new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder()
-        .setCustomId(`spawn_select_entity_${page}`)
-        .setPlaceholder(`Select an entity (Page ${page + 1}/${totalPages})`)
-        .addOptions(getOptions(page))
+        .setCustomId('select_entity_category')
+        .setPlaceholder('Select a category')
+        .addOptions(catOptions)
     );
 
-    const navRow = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('prev_entity_page').setLabel('⬅️ Prev').setStyle(ButtonStyle.Secondary).setDisabled(page === 0),
-      new ButtonBuilder().setCustomId('next_entity_page').setLabel('Next ➡️').setStyle(ButtonStyle.Secondary).setDisabled(totalPages <= 1)
-    );
-
-    // Store all entities and current page in ephemeral message for navigation (in production, use a cache)
-    // For now, entities are kept in memory and page is encoded in customId
-    await interaction.reply({ content: '🛠️ Select an entity to spawn:', components: [selectRow, navRow], ephemeral: true });
+    await interaction.reply({ content: '📦 Select a category to browse entities:', components: [catSelect], ephemeral: true });
   }
 };
 
 module.exports.registerInteractionListeners = function(client) {
   client.on('interactionCreate', async i => {
-    // --- Paginated entity selection dropdown
-    if (i.isStringSelectMenu()) {
-      if (!i.customId.startsWith('spawn_select_entity_')) return;
-      // The customId is spawn_select_entity_{page}
-      const pageMatch = i.customId.match(/^spawn_select_entity_(\d+)$/);
-      if (!pageMatch) return;
+    if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
+      const selectedCat = i.values[0];
+      const [entities] = await client.database_connection.query(
+        'SELECT * FROM entities WHERE price > 0 AND cat = ?', [selectedCat]
+      );
+
+      const entityOptions = entities.slice(0, 25).map(e => ({
+        label: e['Entity Name'].slice(0, 100),
+        description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
+        value: e['entity (use this!)']
+      }));
+
+      const selectRow = new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(`spawn_select_entity_${selectedCat}`)
+          .setPlaceholder(`Select an entity from ${selectedCat}`)
+          .addOptions(entityOptions)
+      );
+
+      // Add back button row
+      const backRow = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId('back_to_entity_categories')
+          .setLabel('🔙 Back to Categories')
+          .setStyle(ButtonStyle.Secondary)
+      );
+
+      await i.reply({
+        content: `🎯 Choose an entity from **${selectedCat}**:`,
+        components: [selectRow, backRow],
+        ephemeral: true
+      });
+      return;
+    }
+
+    if (i.isStringSelectMenu() && i.customId.startsWith('spawn_select_entity_')) {
+      // The customId is spawn_select_entity_{category}
       const selected = i.values[0];
       // Find the entity and show confirm button as before
       const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `entity (use this!)` = ? LIMIT 1', [selected]);
@@ -83,8 +96,26 @@ module.exports.registerInteractionListeners = function(client) {
       return;
     }
 
-    // --- Pagination buttons
+    // --- Pagination buttons and other buttons
     if (i.isButton()) {
+      // --- Back to category button
+      if (i.customId === 'back_to_entity_categories') {
+        const [cats] = await client.database_connection.query('SELECT DISTINCT cat FROM entities WHERE price > 0');
+        const catOptions = cats.map(c => ({
+          label: c.cat.slice(0, 100),
+          value: c.cat
+        }));
+
+        const catSelect = new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId('select_entity_category')
+            .setPlaceholder('Select a category')
+            .addOptions(catOptions)
+        );
+
+        await i.update({ content: '📦 Select a category to browse entities:', components: [catSelect] });
+        return;
+      }
       if (i.customId === 'prev_entity_page' || i.customId === 'next_entity_page') {
         // Find the current page from the select menu's customId in the message
         const selectMenu = i.message.components[0]?.components?.find(c => c.customId && c.customId.startsWith('spawn_select_entity_'));
