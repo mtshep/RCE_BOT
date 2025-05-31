@@ -27,7 +27,7 @@ module.exports = {
       return interaction.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
     }
 
-    const [cats] = await client.database_connection.query('SELECT DISTINCT cat FROM entities');
+    const [cats] = await client.database_connection.query('SELECT DISTINCT cat FROM entities WHERE price > 0');
     const catOptions = cats.map(c => ({
       label: c.cat.slice(0, 100),
       value: c.cat
@@ -51,52 +51,38 @@ module.exports = {
 module.exports.registerInteractionListeners = function(client) {
   client.on('interactionCreate', async i => {
     if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
-      try {
-        const selectedCat = i.values[0];
-        console.log('Selected category:', selectedCat); // Debug log
+      const selectedCat = i.values[0];
+      const [entities] = await client.database_connection.query(
+        'SELECT * FROM entities WHERE price > 0 AND cat = ?', [selectedCat]
+      );
 
-        const [entities] = await client.database_connection.query(
-          'SELECT * FROM entities WHERE cat = ?', [selectedCat]
-        );
-        console.log('Entities fetched:', entities); // Debug log
+      const entityOptions = entities.slice(0, 25).map(e => ({
+        label: e['Entity Name'].slice(0, 100),
+        description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
+        value: e['entity (use this!)']
+      }));
 
-        if (!entities.length) {
-          return i.reply({ content: '❌ No entities available in this category.', ephemeral: true });
-        }
+      const selectRow = new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(`spawn_select_entity_${selectedCat}`)
+          .setPlaceholder(`Select an entity from ${selectedCat}`)
+          .addOptions(entityOptions)
+      );
 
-        const entityOptions = entities.slice(0, 25).map(e => ({
-          label: e['Entity Name'].slice(0, 100),
-          description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
-          value: e['entity (use this!)']
-        }));
+      // Add back button row
+      const backRow = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId('back_to_entity_categories')
+          .setLabel('🔙 Back to Categories')
+          .setStyle(ButtonStyle.Secondary)
+      );
 
-        const selectRow = new ActionRowBuilder().addComponents(
-          new StringSelectMenuBuilder()
-            .setCustomId(`spawn_select_entity_${selectedCat}`)
-            .setPlaceholder(`Select an entity from ${selectedCat}`)
-            .addOptions(entityOptions)
-        );
-
-        const backRow = new ActionRowBuilder().addComponents(
-          new ButtonBuilder()
-            .setCustomId('back_to_entity_categories')
-            .setLabel('🔙 Back to Categories')
-            .setStyle(ButtonStyle.Secondary)
-        );
-
-        await i.reply({
-          content: `🎯 Choose an entity from **${selectedCat}**:`,
-          components: [selectRow, backRow],
-          ephemeral: true
-        });
-      } catch (err) {
-        console.error('Error during category selection:', err); // Log the error
-        if (!i.replied) {
-          await i.reply({ content: '❌ Something went wrong while loading entities.', ephemeral: true });
-        } else {
-          await i.followUp({ content: '❌ Error occurred.', ephemeral: true });
-        }
-      }
+      await i.reply({
+        content: `🎯 Choose an entity from **${selectedCat}**:`,
+        components: [selectRow, backRow],
+        ephemeral: true
+      });
+      return;
     }
 
     if (i.isStringSelectMenu() && i.customId.startsWith('spawn_select_entity_')) {
@@ -118,7 +104,7 @@ module.exports.registerInteractionListeners = function(client) {
     if (i.isButton()) {
       // --- Back to category button
       if (i.customId === 'back_to_entity_categories') {
-        const [cats] = await client.database_connection.query('SELECT DISTINCT cat FROM entities');
+        const [cats] = await client.database_connection.query('SELECT DISTINCT cat FROM entities WHERE price > 0');
         const catOptions = cats.map(c => ({
           label: c.cat.slice(0, 100),
           value: c.cat
