@@ -37,7 +37,7 @@ module.exports = {
     const getOptions = (p) => {
       const start = p * pageSize;
       // Always hard-cap to 25 options
-      return entities.slice(start, start + 25).map(e => ({
+      return entities.slice(start, start + pageSize).slice(0, 25).map(e => ({
         label: e['Entity Name'].slice(0, 100),
         description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
         value: e['entity (use this!)']
