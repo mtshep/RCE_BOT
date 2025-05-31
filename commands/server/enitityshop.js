@@ -53,7 +53,7 @@ module.exports.registerInteractionListeners = function(client) {
     if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
       const selectedCat = i.values[0];
       const [entities] = await client.database_connection.query(
-        'SELECT DISTINCT cat FROM entities', [selectedCat]
+        'SELECT * FROM entities WHERE cat = ?', [selectedCat]
       );
 
       const entityOptions = entities.slice(0, 25).map(e => ({
