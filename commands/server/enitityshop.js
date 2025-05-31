@@ -31,7 +31,11 @@ module.exports = {
     const catOptions = cats.map(c => ({
       label: c.cat.slice(0, 100),
       value: c.cat
-    }));
+    })).slice(0, 25); // Ensure no more than 25 options
+
+    if (catOptions.length === 0) {
+      return interaction.reply({ content: '❌ No categories available.', ephemeral: true });
+    }
 
     const catSelect = new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder()
@@ -57,6 +61,10 @@ module.exports.registerInteractionListeners = function(client) {
         description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
         value: e['entity (use this!)']
       }));
+
+      if (entityOptions.length === 0) {
+        return i.reply({ content: '❌ No entities available in this category.', ephemeral: true });
+      }
 
       const selectRow = new ActionRowBuilder().addComponents(
         new StringSelectMenuBuilder()
@@ -104,7 +112,11 @@ module.exports.registerInteractionListeners = function(client) {
         const catOptions = cats.map(c => ({
           label: c.cat.slice(0, 100),
           value: c.cat
-        }));
+        })).slice(0, 25); // Ensure no more than 25 options
+
+        if (catOptions.length === 0) {
+          return i.reply({ content: '❌ No categories available.', ephemeral: true });
+        }
 
         const catSelect = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
@@ -132,17 +144,19 @@ module.exports.registerInteractionListeners = function(client) {
         const getOptions = (page) => {
           const start = page * pageSize;
           const slicedEntities = entities.slice(start, start + pageSize);
-          return slicedEntities.map(e => ({
+          const options = slicedEntities.map(e => ({
             label: e['Entity Name'].slice(0, 100),
             description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
             value: e['entity (use this!)']
           })).slice(0, 25); // Ensure no more than 25 options
+
+          return options.length > 0 ? options : null; // Return null if no options
         };
         const selectRow = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
             .setCustomId(`spawn_select_entity_${page}`)
             .setPlaceholder(`Select an entity (Page ${page + 1}/${totalPages})`)
-            .addOptions(getOptions(page))
+            .addOptions(getOptions(page) || [{ label: 'No entities available', value: 'none' }]) // Fallback option
         );
         const navRow = new ActionRowBuilder().addComponents(
           new ButtonBuilder().setCustomId('prev_entity_page').setLabel('⬅️ Prev').setStyle(ButtonStyle.Secondary).setDisabled(page === 0),
