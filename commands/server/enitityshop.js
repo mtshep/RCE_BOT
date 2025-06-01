@@ -74,13 +74,13 @@ module.exports.registerInteractionListeners = function(client) {
 
       if (i.isButton() && i.customId === 'open_spawnentity_menu') {
         console.log(`[INFO] User ${i.user.tag} (${i.user.id}) clicked open_spawnentity_menu button.`);
-        const [servers] = await client.database_connection.query('SELECT DISTINCT identifier FROM servers');
+        const [servers] = await client.database_connection.query('SELECT DISTINCT server_id FROM servers');
 
         const serverOptions = servers
-          .filter(s => typeof s.identifier === 'string')
+          .filter(s => typeof s.server_id === 'string' || typeof s.server_id === 'number')
           .map(s => ({
-            label: s.identifier,
-            value: s.identifier
+            label: String(s.server_id),
+            value: String(s.server_id)
           }));
 
         if (serverOptions.length === 0) {
