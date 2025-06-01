@@ -11,6 +11,7 @@ module.exports = {
 
     if (!new_content || typeof new_content !== 'string') {
       console.error(`[ERROR] new_content is invalid:`, new_content);
+      console.error(`[DEBUG] Full data object:`, data);
       return; // Exit early if new_content is undefined or not a string
     }
 

@@ -53,20 +53,18 @@ module.exports.registerInteractionListeners = function(client) {
     // CATEGORY SELECT LOGIC
     if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
       let selectedCat = i.values && i.values.length > 0 ? i.values[0] : undefined;
-      // Move console.log below assignment
       console.log(`[Interaction] User ${i.user.tag} selected category: ${selectedCat}`);
       await i.deferReply({ ephemeral: true });
 
-      // Guard if no category selected
       if (!selectedCat) {
         return i.editReply({ content: '❌ No category selected.', components: [] });
       }
+
       try {
         const [entities] = await client.database_connection.query(
           'SELECT DISTINCT `Entity Name`, consalename FROM entities WHERE price > 0 AND cat = ?',
           [selectedCat]
         );
-
         console.log(`[Database] Fetched entities for category ${selectedCat}:`, entities);
 
         if (!entities || !entities.length) {
@@ -74,7 +72,6 @@ module.exports.registerInteractionListeners = function(client) {
           return i.editReply({ content: '❌ No entities found in this category.', components: [] });
         }
 
-        // Safely map entity names and consalenames
         const entityOptions = entities
           .filter(e => e && e['Entity Name'] && e['consalename'])
           .slice(0, 25)
@@ -105,7 +102,6 @@ module.exports.registerInteractionListeners = function(client) {
           content: `🎯 Choose an entity from **${selectedCat}**:`,
           components: [entitySelectRow, backRow]
         });
-        return;
       } catch (err) {
         console.error('Error fetching entities:', err);
         return i.editReply({ content: '❌ Failed to fetch entities. Please try again later.', components: [] });
