@@ -33,11 +33,11 @@ module.exports = {
       return interaction.editReply('❌ You are not linked to a character on that server.');
     }
 
-    const command = `server.printpos ${player.username}`;
+    const command = `server.printpos ${player.display_name}`;
 
     try {
       const result = await client.rce.servers.command(serverIdentifier, command, true);
-      await interaction.editReply(`📍 **Location** for **${player.username}** on **${serverIdentifier}**:\n\`\`\`${result}\`\`\``);
+      await interaction.editReply(`📍 **Location** for **${player.display_name}** on **${serverIdentifier}**:\n\`\`\`${result}\`\`\``);
     } catch (err) {
       console.error(err);
       await interaction.editReply('❌ Failed to retrieve player location from GPortal.');
