@@ -74,6 +74,36 @@ module.exports.registerInteractionListeners = function(client) {
 
       if (i.isButton() && i.customId === 'open_spawnentity_menu') {
         console.log(`[INFO] User ${i.user.tag} (${i.user.id}) clicked open_spawnentity_menu button.`);
+        const [servers] = await client.database_connection.query('SELECT DISTINCT identifier FROM servers');
+
+        const serverOptions = servers
+          .filter(s => typeof s.identifier === 'string')
+          .map(s => ({
+            label: s.identifier,
+            value: s.identifier
+          }));
+
+        if (serverOptions.length === 0) {
+          return i.reply({ content: '❌ No servers available to select.', ephemeral: true });
+        }
+
+        const serverSelect = new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId('select_server_for_spawn')
+            .setPlaceholder('Select a server to spawn on')
+            .addOptions(serverOptions)
+        );
+
+        return i.reply({
+          content: '🌐 Please select a server before continuing:',
+          components: [serverSelect],
+          ephemeral: true
+        });
+      }
+
+      else if (i.isStringSelectMenu() && i.customId === 'select_server_for_spawn') {
+        const selectedServerIdentifier = i.values[0];
+
         let cats;
         try {
           [cats] = await client.database_connection.query(
@@ -81,16 +111,16 @@ module.exports.registerInteractionListeners = function(client) {
           );
         } catch (err) {
           console.error('[ERROR] Failed to load entity categories:', err);
-          return i.reply({ content: '❌ Failed to load categories. Please try again later.', ephemeral: true });
+          return i.update({ content: '❌ Failed to load categories. Please try again later.', components: [], ephemeral: true });
         }
 
         const catOptions = cats.map(c => ({
           label: c.cat.slice(0, 100),
-          value: c.cat
+          value: `${selectedServerIdentifier}__${c.cat}`
         })).slice(0, 25);
 
         if (catOptions.length === 0) {
-          return i.reply({ content: '❌ No categories available.', ephemeral: true });
+          return i.update({ content: '❌ No categories available.', components: [], ephemeral: true });
         }
 
         const catSelect = new ActionRowBuilder().addComponents(
@@ -100,15 +130,15 @@ module.exports.registerInteractionListeners = function(client) {
             .addOptions(catOptions)
         );
 
-        if (i.replied || i.deferred) {
-          await i.editReply({ content: '📦 Select a category to browse entities:', components: [catSelect], ephemeral: true });
-        } else {
-          await i.reply({ content: '📦 Select a category to browse entities:', components: [catSelect], ephemeral: true });
-        }
+        return i.update({
+          content: `📦 Select a category for **${selectedServerIdentifier}**:`,
+          components: [catSelect],
+          ephemeral: true
+        });
       }
 
       else if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
-        const selectedCat = i.values[0].trim();
+        const [selectedServerIdentifier, selectedCat] = i.values[0].split('__');
 
         const [entities] = await client.database_connection.query(
           'SELECT `Entity Name`, consalename FROM entities WHERE price > 0 AND TRIM(cat) = ?',
@@ -126,7 +156,7 @@ module.exports.registerInteractionListeners = function(client) {
 
         const entitySelectRow = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
-            .setCustomId('select_entity_name')
+            .setCustomId(`select_entity_name__${selectedServerIdentifier}`)
             .setPlaceholder(`Select an entity from ${selectedCat}`)
             .addOptions(entityOptions)
         );
@@ -138,7 +168,8 @@ module.exports.registerInteractionListeners = function(client) {
         });
       }
 
-      else if (i.isStringSelectMenu() && i.customId === 'select_entity_name') {
+      else if (i.isStringSelectMenu() && i.customId.startsWith('select_entity_name__')) {
+        const [_, selectedServerIdentifier] = i.customId.split('__');
         const selectedConsalename = i.values[0];
 
         const [entityRows] = await client.database_connection.query(
@@ -177,7 +208,7 @@ module.exports.registerInteractionListeners = function(client) {
 
         const serverSelectRow = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
-            .setCustomId(`select_spawn_server_${entity.consalename}`)
+            .setCustomId(`select_spawn_server_${entity.consalename}__${selectedServerIdentifier}`)
             .setPlaceholder('Select a server to spawn entity on')
             .addOptions(serverOptions)
         );
@@ -190,8 +221,10 @@ module.exports.registerInteractionListeners = function(client) {
       }
 
       else if (i.isStringSelectMenu() && i.customId.startsWith('select_spawn_server_')) {
-        const consalename = i.customId.replace('select_spawn_server_', '');
-        const selectedServerIdentifier = i.values[0];
+        const parts = i.customId.split('_');
+        const consalenameAndServer = parts.slice(3).join('_'); // may contain __
+        const [consalename, selectedServerIdentifier] = consalenameAndServer.split('__');
+        const selectedServerIdentifierFromValues = i.values[0];
 
         const [entityRows] = await client.database_connection.query(
           'SELECT * FROM entities WHERE consalename = ? LIMIT 1',
@@ -205,23 +238,23 @@ module.exports.registerInteractionListeners = function(client) {
 
         const confirmRow = new ActionRowBuilder().addComponents(
           new ButtonBuilder()
-            .setCustomId(`confirm_spawn_${entity.consalename}_${selectedServerIdentifier}`)
+            .setCustomId(`confirm_spawn_${entity.consalename}__${selectedServerIdentifierFromValues}`)
             .setLabel(`Buy & Set Location (${entity.price}💰)`)
             .setStyle(ButtonStyle.Success)
         );
 
         await i.update({
-          content: `Confirm purchase of **${entity['Entity Name']}** for ${entity.price}💰 on server **${selectedServerIdentifier}**?`,
+          content: `Confirm purchase of **${entity['Entity Name']}** for ${entity.price}💰 on server **${selectedServerIdentifierFromValues}**?`,
           components: [confirmRow],
           ephemeral: true
         });
       }
 
       else if (i.isButton() && i.customId.startsWith('confirm_spawn_')) {
-        // customId format: confirm_spawn_{consalename}_{serverIdentifier}
+        // customId format: confirm_spawn_{consalename}__{serverIdentifier}
         const parts = i.customId.split('_');
-        const consalename = parts[2];
-        const serverIdentifier = parts.slice(3).join('_'); // in case serverIdentifier contains underscores
+        const consalenameAndServer = parts.slice(2).join('_'); // may contain __
+        const [consalename, serverIdentifier] = consalenameAndServer.split('__');
 
         const [entityRows] = await client.database_connection.query(
           'SELECT * FROM entities WHERE consalename = ? LIMIT 1',
@@ -244,7 +277,7 @@ module.exports.registerInteractionListeners = function(client) {
         }
 
         const modal = new ModalBuilder()
-          .setCustomId(`spawn_location_${entity.consalename}_${serverIdentifier}`)
+          .setCustomId(`spawn_location_${entity.consalename}__${serverIdentifier}`)
           .setTitle(`Set spawn location for ${entity['Entity Name']}`);
 
         const positionInput = new TextInputBuilder()
@@ -261,10 +294,10 @@ module.exports.registerInteractionListeners = function(client) {
       }
 
       else if (i.isModalSubmit() && i.customId.startsWith('spawn_location_')) {
-        // customId format: spawn_location_{consalename}_{serverIdentifier}
+        // customId format: spawn_location_{consalename}__{serverIdentifier}
         const parts = i.customId.split('_');
-        const consalename = parts[2];
-        const serverIdentifier = parts.slice(3).join('_'); // in case serverIdentifier contains underscores
+        const consalenameAndServer = parts.slice(2).join('_'); // may contain __
+        const [consalename, serverIdentifier] = consalenameAndServer.split('__');
 
         const [entityRows] = await client.database_connection.query(
           'SELECT * FROM entities WHERE consalename = ? LIMIT 1',
