@@ -18,7 +18,6 @@ module.exports = {
   async execute(interaction, client) {
     const userId = interaction.user.id;
 
-    // Check player linkage
     try {
       const [playerRows] = await client.database_connection.query(
         'SELECT * FROM players WHERE discord_id = ?',
@@ -28,26 +27,21 @@ module.exports = {
         return interaction.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
       }
 
-      const [cats] = await client.database_connection.query('SELECT DISTINCT cat FROM entities WHERE price > 0');
-      const catOptions = cats.map(c => ({
-        label: c.cat.slice(0, 100),
-        value: c.cat
-      })).slice(0, 25); // Ensure no more than 25 options
-
-      if (catOptions.length === 0) {
-        return interaction.reply({ content: '❌ No categories available.', ephemeral: true });
-      }
-
-      const catSelect = new ActionRowBuilder().addComponents(
-        new StringSelectMenuBuilder()
-          .setCustomId('select_entity_category')
-          .setPlaceholder('Select a category')
-          .addOptions(catOptions)
+      // Send persistent button to open the spawn entity menu
+      const openMenuButton = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId('open_spawnentity_menu')
+          .setLabel('Open Entity Spawn Menu')
+          .setStyle(ButtonStyle.Primary)
       );
 
-      await interaction.reply({ content: '📦 Select a category to browse entities:', components: [catSelect], ephemeral: true });
+      await interaction.reply({
+        content: '📦 Click the button below to open the entity spawn menu.',
+        components: [openMenuButton],
+        ephemeral: true
+      });
     } catch (error) {
-      console.error('[ERROR] Error in /spawnentity command:', error);
+      console.error('[ERROR] Error in /spawnentity2 command:', error);
       return interaction.reply({ content: '❌ An error occurred while processing your request.', ephemeral: true });
     }
   }
@@ -56,29 +50,64 @@ module.exports = {
 module.exports.registerInteractionListeners = function(client) {
   client.on('interactionCreate', async i => {
     try {
-      if (!i.isStringSelectMenu() && !i.isButton() && !i.isModalSubmit()) return;
+      if (!i.isButton() && !i.isStringSelectMenu() && !i.isModalSubmit()) return;
 
-      console.log(`[DEBUG] Interaction received: ${i.customId}`);
-      console.log(`[DEBUG] Interaction type: ${i.type}`);
+      const userId = i.user.id;
 
-      if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
-        // Category selected, show entities dropdown
-        let selectedCat = i.values[0];
-        console.log(`[DEBUG] Raw category selected: ${selectedCat}`);
-        selectedCat = selectedCat.trim();
-        console.log(`[DEBUG] Trimmed category selected: ${selectedCat}`);
+      // Verify player linkage for all interactions except initial button press
+      if (i.customId !== 'open_spawnentity_menu') {
+        const [playerRows] = await client.database_connection.query(
+          'SELECT * FROM players WHERE discord_id = ?',
+          [userId]
+        );
+        if (!playerRows.length) {
+          if (i.replied || i.deferred) {
+            await i.editReply({ content: '⚠️ You must be linked to use this command.', components: [], ephemeral: true });
+          } else {
+            await i.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
+          }
+          return;
+        }
+      }
 
-        await i.deferReply({ ephemeral: true });
+      if (i.isButton() && i.customId === 'open_spawnentity_menu') {
+        // Fetch categories
+        const [cats] = await client.database_connection.query(
+          'SELECT DISTINCT cat FROM entities WHERE price > 0'
+        );
+        const catOptions = cats.map(c => ({
+          label: c.cat.slice(0, 100),
+          value: c.cat
+        })).slice(0, 25);
+
+        if (catOptions.length === 0) {
+          return i.reply({ content: '❌ No categories available.', ephemeral: true });
+        }
+
+        const catSelect = new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId('select_entity_category')
+            .setPlaceholder('Select a category')
+            .addOptions(catOptions)
+        );
+
+        if (i.replied || i.deferred) {
+          await i.editReply({ content: '📦 Select a category to browse entities:', components: [catSelect], ephemeral: true });
+        } else {
+          await i.reply({ content: '📦 Select a category to browse entities:', components: [catSelect], ephemeral: true });
+        }
+      }
+
+      else if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
+        const selectedCat = i.values[0].trim();
 
         const [entities] = await client.database_connection.query(
           'SELECT `Entity Name`, consalename FROM entities WHERE price > 0 AND TRIM(cat) = ?',
           [selectedCat]
         );
 
-        console.log(`[DEBUG] Number of entities found for category '${selectedCat}': ${entities.length}`);
-
         if (!entities.length) {
-          return i.editReply({ content: '❌ No entities found in this category.', components: [] });
+          return i.update({ content: '❌ No entities found in this category.', components: [], ephemeral: true });
         }
 
         const entityOptions = entities.map(e => ({
@@ -93,18 +122,15 @@ module.exports.registerInteractionListeners = function(client) {
             .addOptions(entityOptions)
         );
 
-        await i.editReply({
+        await i.update({
           content: `🎯 Choose an entity from **${selectedCat}**:`,
-          components: [entitySelectRow]
+          components: [entitySelectRow],
+          ephemeral: true
         });
       }
 
       else if (i.isStringSelectMenu() && i.customId === 'select_entity_name') {
-        // Entity selected, show confirm button
         const selectedConsalename = i.values[0];
-        console.log(`[DEBUG] Entity selected: ${selectedConsalename}`);
-
-        await i.deferReply({ ephemeral: true });
 
         const [entityRows] = await client.database_connection.query(
           'SELECT * FROM entities WHERE consalename = ? LIMIT 1',
@@ -113,7 +139,7 @@ module.exports.registerInteractionListeners = function(client) {
         const entity = entityRows[0];
 
         if (!entity) {
-          return i.editReply({ content: '❌ Entity not found.', components: [] });
+          return i.update({ content: '❌ Entity not found.', components: [], ephemeral: true });
         }
 
         const confirmRow = new ActionRowBuilder().addComponents(
@@ -123,16 +149,15 @@ module.exports.registerInteractionListeners = function(client) {
             .setStyle(ButtonStyle.Success)
         );
 
-        await i.editReply({
+        await i.update({
           content: `Confirm purchase of **${entity['Entity Name']}** for ${entity.price}💰?`,
-          components: [confirmRow]
+          components: [confirmRow],
+          ephemeral: true
         });
       }
 
       else if (i.isButton() && i.customId.startsWith('confirm_spawn_')) {
-        // Confirm button clicked, show modal for position input
         const consalename = i.customId.replace('confirm_spawn_', '');
-        console.log(`[DEBUG] Confirm spawn clicked for entity: ${consalename}`);
 
         const [entityRows] = await client.database_connection.query(
           'SELECT * FROM entities WHERE consalename = ? LIMIT 1',
@@ -144,22 +169,16 @@ module.exports.registerInteractionListeners = function(client) {
           return i.reply({ content: '❌ Entity not found.', ephemeral: true });
         }
 
-        // Re-check player and currency
-        const userId = i.user.id;
         const [playerRows] = await client.database_connection.query(
           'SELECT * FROM players WHERE discord_id = ?',
           [userId]
         );
-        if (!playerRows.length) {
-          return i.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
-        }
         const player = playerRows[0];
 
         if (player.currency < entity.price) {
           return i.reply({ content: `❌ You do not have enough currency to buy **${entity['Entity Name']}**.`, ephemeral: true });
         }
 
-        // Show modal for position input
         const modal = new ModalBuilder()
           .setCustomId(`spawn_location_${entity.consalename}`)
           .setTitle(`Set spawn location for ${entity['Entity Name']}`);
@@ -178,9 +197,7 @@ module.exports.registerInteractionListeners = function(client) {
       }
 
       else if (i.isModalSubmit() && i.customId.startsWith('spawn_location_')) {
-        // Modal submitted, validate and spawn entity
         const consalename = i.customId.replace('spawn_location_', '');
-        console.log(`[DEBUG] Modal submitted for entity: ${consalename}`);
 
         const [entityRows] = await client.database_connection.query(
           'SELECT * FROM entities WHERE consalename = ? LIMIT 1',
@@ -192,14 +209,10 @@ module.exports.registerInteractionListeners = function(client) {
           return i.reply({ content: '❌ Entity not found.', ephemeral: true });
         }
 
-        const userId = i.user.id;
         const [playerRows] = await client.database_connection.query(
           'SELECT * FROM players WHERE discord_id = ?',
           [userId]
         );
-        if (!playerRows.length) {
-          return i.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
-        }
         const player = playerRows[0];
 
         if (player.currency < entity.price) {
@@ -208,19 +221,16 @@ module.exports.registerInteractionListeners = function(client) {
 
         const pos = i.fields.getTextInputValue('position');
         const coords = pos.split(',').map(n => parseFloat(n.trim()));
-        console.log(`[DEBUG] Coordinates entered:`, coords);
 
         if (coords.length !== 3 || coords.some(isNaN)) {
           return i.reply({ content: '❌ Invalid position. Use format: x,y,z', ephemeral: true });
         }
 
-        // Deduct currency
         await client.database_connection.query(
           'UPDATE players SET currency = currency - ? WHERE id = ?',
           [entity.price, player.id]
         );
 
-        // Spawn command
         const command = `entity.spawn ${entity.consalename} ${coords.join(' ')}`;
         await client.rce.servers.command(player.server, command);
 
