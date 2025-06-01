@@ -9,6 +9,11 @@ module.exports = {
   async execute(data, rce, client) {
     const { server, ign, old_content, new_content } = data; // Destructure data for clarity
 
+    if (!new_content || typeof new_content !== 'string') {
+      console.error(`[ERROR] new_content is invalid:`, new_content);
+      return; // Exit early if new_content is undefined or not a string
+    }
+
     const current_server = await client.functions.get_server(
       client,
       data.server.identifier
@@ -41,6 +46,10 @@ module.exports = {
 
 // Sanitize the new message by redacting certain patterns
 function sanitize_message(message) {
+  if (!message || typeof message !== 'string') {
+    console.warn(`[WARN] sanitize_message received invalid input:`, message);
+    return ''; // Return an empty string if the input is invalid
+  }
   return message.replace(/\b\d{4}\b/g, '[REDACTED]').replace('@', '@/'); // Redact 4-digit numbers and escape "@" symbol
 }
 
