@@ -196,21 +196,6 @@ module.exports.registerInteractionListeners = function(client) {
         });
       }
 
-     
-
-        const confirmRow = new ActionRowBuilder().addComponents(
-          new ButtonBuilder()
-            .setCustomId(`confirm_spawn_${entity.consalename}__${selectedServerIdentifierFromValues}`)
-            .setLabel(`Buy & Set Location (${entity.price}💰)`)
-            .setStyle(ButtonStyle.Success)
-        );
-
-        await i.update({
-          content: `Confirm purchase of **${entity['Entity Name']}** for ${entity.price}💰 on server **${selectedServerIdentifierFromValues}**?`,
-          components: [confirmRow],
-          ephemeral: true
-        });
-      }
 
       else if (i.isButton() && i.customId.startsWith('confirm_spawn_')) {
         // customId format: confirm_spawn_{consalename}__{serverIdentifier}
