@@ -152,9 +152,15 @@ module.exports.registerInteractionListeners = function(client) {
         }
 
         // Query servers linked to the user
-        const [servers] = await client.database_connection.query(
-          'SELECT * FROM servers WHERE discord_id = ?',
+        const [playerRows] = await client.database_connection.query(
+          'SELECT * FROM players WHERE discord_id = ?',
           [userId]
+        );
+        const player = playerRows[0];
+
+        const [servers] = await client.database_connection.query(
+          'SELECT * FROM servers WHERE id = ?',
+          [player.server_id]
         );
 
         if (!servers.length) {
