@@ -277,6 +277,18 @@ module.exports.registerInteractionListeners = function(client) {
           'UPDATE players SET currency = currency - ? WHERE id = ?',
           [entity.price, player.id]
         );
+        // Log the transaction in orders table
+        await client.database_connection.query(
+          'INSERT INTO orders (player_id, server_identifier, item_name, item_type, amount, timestamp) VALUES (?, ?, ?, ?, ?, ?)',
+          [
+            player.id,
+            serverIdentifier,
+            entity['Entity Name'],
+            'entity',
+            entity.price,
+            Math.floor(Date.now() / 1000)
+          ]
+        );
 
         const command = `entity.spawn ${entity.consalename} ${coords.join(',')}`;
         console.log(`[INFO] Executing command on server ${serverIdentifier}: ${command}`);
