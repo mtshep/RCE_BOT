@@ -52,6 +52,8 @@ module.exports.registerInteractionListeners = function(client) {
     try {
       if (!i.isButton() && !i.isStringSelectMenu() && !i.isModalSubmit()) return;
 
+      console.log(`[INFO] Interaction from user ${i.user.tag} (${i.user.id}) in channel ${i.channelId}`);
+
       const userId = i.user.id;
 
       // Verify player linkage for all interactions except initial button press
@@ -71,10 +73,17 @@ module.exports.registerInteractionListeners = function(client) {
       }
 
       if (i.isButton() && i.customId === 'open_spawnentity_menu') {
-        // Fetch categories
-        const [cats] = await client.database_connection.query(
-          'SELECT DISTINCT cat FROM entities WHERE price > 0'
-        );
+        console.log(`[INFO] User ${i.user.tag} (${i.user.id}) clicked open_spawnentity_menu button.`);
+        let cats;
+        try {
+          [cats] = await client.database_connection.query(
+            'SELECT DISTINCT cat FROM entities WHERE price > 0'
+          );
+        } catch (err) {
+          console.error('[ERROR] Failed to load entity categories:', err);
+          return i.reply({ content: '❌ Failed to load categories. Please try again later.', ephemeral: true });
+        }
+
         const catOptions = cats.map(c => ({
           label: c.cat.slice(0, 100),
           value: c.cat
