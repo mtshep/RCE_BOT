@@ -167,10 +167,12 @@ module.exports.registerInteractionListeners = function(client) {
           return i.update({ content: '❌ No servers linked to your account. Please link a server first.', components: [], ephemeral: true });
         }
 
-        const serverOptions = servers.map(s => ({
-          label: s.name.slice(0, 100),
-          value: s.identifier
-        })).slice(0, 25);
+        const serverOptions = servers
+          .filter(s => s.name && s.identifier)
+          .map(s => ({
+            label: s.name.slice(0, 100),
+            value: s.identifier
+          })).slice(0, 25);
 
         const serverSelectRow = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
