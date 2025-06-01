@@ -240,7 +240,7 @@ module.exports.registerInteractionListeners = function(client) {
           [entity.price, player.id]
         );
 
-        const command = `entity.spawn ${entity.consalename} ${coords.join(' ')}`;
+        const command = `entity.spawn "${entity.consalename}" "${coords.join(',')}"`;
         console.log(`[INFO] Executing command on server ${player.server}: ${command}`);
 
         if (!player.server) {
@@ -248,7 +248,7 @@ module.exports.registerInteractionListeners = function(client) {
         }
 
         try {
-          await client.rce.servers.command(player.server, command);
+          await client.rce.command.send(client.session, process.env.SERVER_ID, command);
         } catch (err) {
           console.error(`[ERROR] Failed to execute spawn command:`, err);
           return i.reply({ content: '❌ Failed to spawn entity due to an internal error.', ephemeral: true });
