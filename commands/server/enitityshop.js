@@ -182,17 +182,16 @@ module.exports.registerInteractionListeners = function(client) {
           return i.update({ content: '❌ Entity not found.', components: [], ephemeral: true });
         }
 
-       
-        const serverSelectRow = new ActionRowBuilder().addComponents(
-          new StringSelectMenuBuilder()
-            .setCustomId(`select_spawn_server_${entity.consalename}__${selectedServerIdentifier}`)
-            .setPlaceholder('Select a server to spawn entity on')
-            .addOptions(serverOptions)
+        const confirmRow = new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId(`confirm_spawn_${entity.consalename}__${selectedServerIdentifier}`)
+            .setLabel(`Buy & Set Location (${entity.price}💰)`)
+            .setStyle(ButtonStyle.Success)
         );
 
         await i.update({
-          content: `Select a server to spawn **${entity['Entity Name']}** on:`,
-          components: [serverSelectRow],
+          content: `Confirm purchase of **${entity['Entity Name']}** for ${entity.price}💰 on server **${selectedServerIdentifier}**?`,
+          components: [confirmRow],
           ephemeral: true
         });
       }
