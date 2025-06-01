@@ -1,3 +1,11 @@
+// Helper function to get a Discord member's display name by Discord ID and server object
+// Usage: client.functions.get_member_name(client, discord_id, current_server)
+// Returns display name or 'Unknown'
+const get_member_name = (client, discord_id, current_server) => {
+  const guild = client.guilds.cache.get(current_server.discord_guild_id || current_server.guild_id);
+  const member = guild?.members.cache.get(discord_id);
+  return member?.displayName || 'Unknown';
+};
 // Import the required modules and components
 const client = require('./core'); // Import the bot instance
 const { EmbedBuilder } = require('discord.js');
@@ -1494,4 +1502,5 @@ module.exports = {
   delete_server,
   get_guild_servers,
   create_settings_embed,
+  get_member_name,
 };
