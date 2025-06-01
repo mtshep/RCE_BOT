@@ -162,10 +162,19 @@ module.exports.registerInteractionListeners = function(client) {
 
         const serverOptions = servers
           .filter(s => s.name && s.identifier)
+          .slice(0, 25)
           .map(s => ({
             label: s.name.slice(0, 100),
             value: s.identifier
-          })).slice(0, 25);
+          }));
+
+        if (serverOptions.length === 0) {
+          return i.update({
+            content: '❌ No valid servers available to select.',
+            components: [],
+            ephemeral: true
+          });
+        }
 
         const serverSelectRow = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
