@@ -74,7 +74,7 @@ module.exports.registerInteractionListeners = function(client) {
 
       if (i.isButton() && i.customId === 'open_spawnentity_menu') {
         console.log(`[INFO] User ${i.user.tag} (${i.user.id}) clicked open_spawnentity_menu button.`);
-        Const serverOptions == await client.database_connection.query('SELECT DISTINCT identifier FROM servers');
+        const serverOptions = await client.database_connection.query('SELECT DISTINCT identifier FROM servers');
 
         if (serverOptions.length === 0) {
           return i.reply({ content: '❌ No servers available to select.', ephemeral: true });
