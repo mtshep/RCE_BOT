@@ -151,16 +151,9 @@ module.exports.registerInteractionListeners = function(client) {
           return i.update({ content: '❌ Entity not found.', components: [], ephemeral: true });
         }
 
-        // Query servers linked to the user
-        const [playerRows] = await client.database_connection.query(
-          'SELECT * FROM players WHERE discord_id = ?',
-          [userId]
-        );
-        const player = playerRows[0];
-
+        // Query all servers, not just player-specific
         const [servers] = await client.database_connection.query(
-          'SELECT * FROM servers WHERE server_id = ?',
-          [player.server]
+          'SELECT * FROM servers'
         );
 
         if (!servers.length) {
