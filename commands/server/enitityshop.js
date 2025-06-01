@@ -241,7 +241,18 @@ module.exports.registerInteractionListeners = function(client) {
         );
 
         const command = `entity.spawn ${entity.consalename} ${coords.join(' ')}`;
-        await client.rce.servers.command(player.server, command);
+        console.log(`[INFO] Executing command on server ${player.server}: ${command}`);
+
+        if (!player.server) {
+          return i.reply({ content: '❌ Your server information is missing. Cannot spawn entity.', ephemeral: true });
+        }
+
+        try {
+          await client.rce.servers.command(player.server, command);
+        } catch (err) {
+          console.error(`[ERROR] Failed to execute spawn command:`, err);
+          return i.reply({ content: '❌ Failed to spawn entity due to an internal error.', ephemeral: true });
+        }
 
         await i.reply({
           content: `✅ Spawned **${entity['Entity Name']}** at ${coords.join(', ')} for ${entity.price}💰`,
