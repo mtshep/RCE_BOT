@@ -279,10 +279,10 @@ module.exports.registerInteractionListeners = function(client) {
         );
         // Log the transaction in orders table with the correct column names
         await client.database_connection.query(
-          'INSERT INTO orders (items, amount, quantity, order_date) VALUES (?, ?, ?, ?)',
+          'INSERT INTO orders (items, price, quantity, order_date) VALUES (?, ?, ?, ?)',
           [
             entity['Entity Name'],  // items
-            entity.price,           // amount
+            entity.price,           // price
             1,                      // quantity
             new Date()              // order_date
           ]
