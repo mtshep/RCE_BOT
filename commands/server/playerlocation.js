@@ -37,8 +37,21 @@ module.exports = {
 
     try {
       const result = await client.rce.servers.command(serverIdentifier, command, true);
-      const locationLine = typeof result === 'string' ? result.split('\n')[1]?.trim() : 'Unavailable';
-      await interaction.editReply(`📍 **Location** for **${player.display_name}** on **${serverIdentifier}**:\n\`\`\`${locationLine}\`\`\``);
+      console.log('[DEBUG] Raw result from server.printpos:', result);
+
+      let locationLine = 'Unavailable';
+
+      if (result && typeof result === 'object' && result.output) {
+        const lines = result.output.split('\n');
+        locationLine = lines[1]?.trim() || 'Unavailable';
+      } else if (typeof result === 'string') {
+        const lines = result.split('\n');
+        locationLine = lines[1]?.trim() || 'Unavailable';
+      }
+
+      await interaction.editReply(
+        `📍 **Location** for **${player.display_name}** on **${serverIdentifier}**:\n\`\`\`${locationLine}\`\`\``
+      );
     } catch (err) {
       console.error(err);
       await interaction.editReply('❌ Failed to retrieve player location from GPortal.');
