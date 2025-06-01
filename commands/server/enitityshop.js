@@ -126,6 +126,9 @@ module.exports.registerInteractionListeners = function(client) {
           return i.update({ content: '❌ Entity not found.', components: [] });
         }
 
+        console.log(`[Interaction] User ${i.user.tag} selected entity: ${selectedConsalename}`);
+        console.log(`[Database] Fetched entity details:`, entityRows);
+
         const confirmRow = new ActionRowBuilder().addComponents(
           new ButtonBuilder()
             .setCustomId(`confirm_spawn_${entity['consalename']}`)
@@ -245,52 +248,40 @@ module.exports.registerInteractionListeners = function(client) {
     }
 
     // --- MODAL SUBMISSION LOGIC (Location) ---
-    if (i.isModalSubmit()) {
-      // Handle second modal submission: spawn location
-      if (i.customId.startsWith('spawn_location_')) {
-        const entityKey = i.customId.replace('spawn_location_', '');
-        try {
-          const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `consalename` = ? LIMIT 1', [entityKey]);
-          const entity = entityRows?.[0];
-          if (!entity) return i.reply({ content: '❌ Entity not found.', ephemeral: true });
+    if (i.isModalSubmit() && i.customId.startsWith('spawn_location_')) {
+      const entityKey = i.customId.replace('spawn_location_', '');
 
-          const [playerRows] = await client.database_connection.query('SELECT * FROM players WHERE discord_id = ?', [i.user.id]);
-          const player = playerRows?.[0];
-          if (!player) return i.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
-          if (player.currency < entity.price) {
-            return i.reply({ content: `❌ You need ${entity.price}💰. You only have ${player.currency}.`, ephemeral: true });
-          }
-
-          const pos = i.fields.getTextInputValue('position') || '0,0,0';
-          const coords = pos.split(',').map(n => parseFloat(n.trim()));
-          if (coords.length !== 3 || coords.some(isNaN)) {
-            return i.reply({ content: '❌ Invalid position. Use format: x,y,z', ephemeral: true });
-          }
-
-          // Deduct currency and execute command
-          await client.database_connection.query('UPDATE players SET currency = currency - ? WHERE id = ?', [entity.price, player.id]);
-          const command = `entity.spawn ${entity['consalename']} ${coords.join(' ')}`;
-          await client.rce.servers.command(player.server, command);
-
-          // Log to server entity channel if available
-          const [serverRows] = await client.database_connection.query('SELECT entities_channel_id FROM servers WHERE server_id = ? LIMIT 1', [player.server]);
-          const logChannelId = serverRows?.[0]?.entities_channel_id;
-          const logChannel = logChannelId ? client.channels.cache.get(logChannelId) : null;
-          if (logChannel) {
-            const logEmbed = new EmbedBuilder()
-              .setTitle('📦 Entity Purchased')
-              .setDescription(`${i.user.tag} spawned **${entity['Entity Name']}**`)
-              .addFields({ name: 'Location', value: coords.join(', '), inline: true })
-              .setColor(0x32cd32).setTimestamp();
-            logChannel.send({ embeds: [logEmbed] });
-          }
-
-          await i.reply({ content: `✅ Spawned **${entity['Entity Name']}** at ${coords.join(', ')} for ${entity.price}💰`, ephemeral: true });
-          return;
-        } catch (err) {
-          console.error('Error handling spawn location modal submit:', err);
-          return i.reply({ content: '❌ Failed to spawn entity. Please try again later.', ephemeral: true });
+      try {
+        const [entityRows] = await client.database_connection.query(
+          'SELECT * FROM entities WHERE `consalename` = ? LIMIT 1',
+          [entityKey]
+        );
+        const entity = entityRows?.[0];
+        if (!entity) {
+          return i.update({ content: '❌ Entity not found.', components: [] });
         }
+
+        const pos = i.fields.getTextInputValue('position') || '0,0,0';
+        const coords = pos.split(',').map(n => parseFloat(n.trim()));
+        if (coords.length !== 3 || coords.some(isNaN)) {
+          return i.update({ content: '❌ Invalid position. Use format: x,y,z', components: [] });
+        }
+
+        // Deduct currency and execute command
+        await client.database_connection.query(
+          'UPDATE players SET currency = currency - ? WHERE id = ?',
+          [entity.price, player.id]
+        );
+        const command = `entity.spawn ${entity['consalename']} ${coords.join(' ')}`;
+        await client.rce.servers.command(player.server, command);
+
+        await i.update({
+          content: `✅ Spawned **${entity['Entity Name']}** at ${coords.join(', ')} for ${entity.price}💰`,
+          components: [],
+        });
+      } catch (err) {
+        console.error('Error handling spawn location modal submit:', err);
+        return i.update({ content: '❌ Failed to spawn entity. Please try again later.', components: [] });
       }
     }
   });
