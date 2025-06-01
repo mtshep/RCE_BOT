@@ -279,12 +279,14 @@ module.exports.registerInteractionListeners = function(client) {
         );
         // Log the transaction in orders table with the correct column names
         await client.database_connection.query(
-          'INSERT INTO orders (items, amount, quantity, order_date) VALUES (?, ?, ?, ?)',
+          'INSERT INTO entitysales (discord_id, server_identifier, entity_name, price, position, sale_time) VALUES (?, ?, ?, ?, ?, ?)',
           [
-            entity['Entity Name'],  // items
-            entity.price,           // amount
-            1,                      // quantity
-            new Date()              // order_date
+            player.discord_id,       // Discord user ID
+            serverIdentifier,        // Server name (identifier)
+            entity['Entity Name'],   // Friendly entity name
+            entity.price,            // Cost
+            coords.join(','),        // Coordinates as string
+            new Date()               // Sale timestamp
           ]
         );
 
