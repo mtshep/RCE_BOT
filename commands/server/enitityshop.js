@@ -159,8 +159,8 @@ module.exports.registerInteractionListeners = function(client) {
         const player = playerRows[0];
 
         const [servers] = await client.database_connection.query(
-          'SELECT * FROM servers WHERE id = ?',
-          [player.server_id]
+          'SELECT * FROM servers WHERE server_id = ?',
+          [player.server]
         );
 
         if (!servers.length) {
