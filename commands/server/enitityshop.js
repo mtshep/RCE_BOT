@@ -66,8 +66,8 @@ module.exports.registerInteractionListeners = function(client) {
 
       const entityOptions = entities.slice(0, 25).map(e => ({
         label: e['Entity Name'].slice(0, 100),
-        description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
-        value: e['entity (use this!)']
+        description: `${e['consalename']} — ${e.price}💰`.slice(0, 100),
+        value: e['consalename']
       }));
 
       const selectRow = new ActionRowBuilder().addComponents(
@@ -95,12 +95,12 @@ module.exports.registerInteractionListeners = function(client) {
       // The customId is spawn_select_entity_{category}
       const selected = i.values[0];
       // Find the entity and show confirm button as before
-      const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `entity (use this!)` = ? LIMIT 1', [selected]);
+      const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `consalename` = ? LIMIT 1', [selected]);
       const entity = entityRows?.[0];
       if (!entity) return i.reply({ content: '❌ Entity not found.', ephemeral: true });
 
       const confirmRow = new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId(`confirm_spawn_${entity['entity (use this!)']}`).setLabel('Buy & Set Location').setStyle(ButtonStyle.Success)
+        new ButtonBuilder().setCustomId(`confirm_spawn_${entity['consalename']}`).setLabel('Buy & Set Location').setStyle(ButtonStyle.Success)
       );
       await i.reply({ content: `Confirm purchase of **${entity['Entity Name']}** for ${entity.price}💰?`, components: [confirmRow], ephemeral: true });
       return;
@@ -148,8 +148,8 @@ module.exports.registerInteractionListeners = function(client) {
           const slicedEntities = entities.slice(start, start + pageSize);
           return slicedEntities.map(e => ({
             label: e['Entity Name'].slice(0, 100),
-            description: `${e['entity (use this!)']} — ${e.price}💰`.slice(0, 100),
-            value: e['entity (use this!)']
+            description: `${e['consalename']} — ${e.price}💰`.slice(0, 100),
+            value: e['consalename']
           })).slice(0, 25); // Ensure no more than 25 options
         };
         const selectRow = new ActionRowBuilder().addComponents(
@@ -169,7 +169,7 @@ module.exports.registerInteractionListeners = function(client) {
       if (!i.customId.startsWith('confirm_spawn_')) return;
 
       const entityKey = i.customId.replace('confirm_spawn_', '');
-      const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `entity (use this!)` = ? LIMIT 1', [entityKey]);
+      const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `consalename` = ? LIMIT 1', [entityKey]);
       const entity = entityRows?.[0];
       if (!entity) return;
 
@@ -194,7 +194,7 @@ module.exports.registerInteractionListeners = function(client) {
       // Handle second modal submission: spawn location
       if (i.customId.startsWith('spawn_location_')) {
         const entityKey = i.customId.replace('spawn_location_', '');
-        const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `entity (use this!)` = ? LIMIT 1', [entityKey]);
+        const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `consalename` = ? LIMIT 1', [entityKey]);
         const entity = entityRows?.[0];
         if (!entity) return;
 
@@ -212,7 +212,7 @@ module.exports.registerInteractionListeners = function(client) {
         }
 
         await client.database_connection.query('UPDATE players SET currency = currency - ? WHERE id = ?', [entity.price, player.id]);
-        const command = `entity.spawn ${entity['entity (use this!)']} ${coords.join(' ')}`;
+        const command = `entity.spawn ${entity['consalename']} ${coords.join(' ')}`;
         await client.rce.servers.command(player.server, command);
 
         const [serverRows] = await client.database_connection.query('SELECT entities_channel_id FROM servers WHERE server_id = ? LIMIT 1', [player.server]);
