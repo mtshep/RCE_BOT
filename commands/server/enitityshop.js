@@ -56,7 +56,7 @@ module.exports.registerInteractionListeners = function(client) {
 
       const selectedCat = i.values[0];
       const [entities] = await client.database_connection.query(
-        'SELECT * FROM entities WHERE price > 0 AND cat = ?', [selectedCat]
+        'SELECT DISTINCT `Entity Name`, consalename FROM entities WHERE price > 0 AND cat = ?', [selectedCat]
       );
 
       if (!entities.length) {
@@ -66,13 +66,12 @@ module.exports.registerInteractionListeners = function(client) {
 
       const entityOptions = entities.slice(0, 25).map(e => ({
         label: e['Entity Name'].slice(0, 100),
-        description: `${e['consalename']} — ${e.price}💰`.slice(0, 100),
         value: e['consalename']
       }));
 
-      const selectRow = new ActionRowBuilder().addComponents(
+      const entitySelectRow = new ActionRowBuilder().addComponents(
         new StringSelectMenuBuilder()
-          .setCustomId(`spawn_select_entity_${selectedCat}`)
+          .setCustomId(`select_entity_name_${selectedCat}`)
           .setPlaceholder(`Select an entity from ${selectedCat}`)
           .addOptions(entityOptions)
       );
@@ -86,16 +85,16 @@ module.exports.registerInteractionListeners = function(client) {
 
       await i.editReply({
         content: `🎯 Choose an entity from **${selectedCat}**:`,
-        components: [selectRow, backRow]
+        components: [entitySelectRow, backRow]
       });
       return;
     }
 
-    if (i.isStringSelectMenu() && i.customId.startsWith('spawn_select_entity_')) {
-      // The customId is spawn_select_entity_{category}
-      const selected = i.values[0];
-      // Find the entity and show confirm button as before
-      const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `cat` = ? LIMIT 1', [selected]);
+    if (i.isStringSelectMenu() && i.customId.startsWith('select_entity_name_')) {
+      // The customId is select_entity_name_{category}
+      const selectedConsalename = i.values[0];
+      // Find the entity and show confirm button
+      const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `consalename` = ? LIMIT 1', [selectedConsalename]);
       const entity = entityRows?.[0];
       if (!entity) return i.reply({ content: '❌ Entity not found.', ephemeral: true });
 
