@@ -95,7 +95,7 @@ module.exports.registerInteractionListeners = function(client) {
       // The customId is spawn_select_entity_{category}
       const selected = i.values[0];
       // Find the entity and show confirm button as before
-      const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `consalename` = ? LIMIT 1', [selected]);
+      const [entityRows] = await client.database_connection.query('SELECT * FROM entities WHERE `cat` = ? LIMIT 1', [selected]);
       const entity = entityRows?.[0];
       if (!entity) return i.reply({ content: '❌ Entity not found.', ephemeral: true });
 
