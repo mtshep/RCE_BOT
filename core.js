@@ -279,6 +279,8 @@ class rce_bot {
 
       await this.client.login(process.env.TOKEN); // Log in to Discord
       await this.register_commands(); // Register commands
+      // Register persistent interaction listeners for spawnentity2
+      require('./commands/server/enitityshop.js').registerInteractionListeners(this.client);
     } catch (error) {
       this.client.functions.log(
         'error',
