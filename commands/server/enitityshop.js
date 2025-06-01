@@ -292,6 +292,30 @@ module.exports.registerInteractionListeners = function(client) {
           return i.reply({ content: '❌ Failed to spawn entity due to an internal error.', ephemeral: true });
         }
 
+        const [serverRows] = await client.database_connection.query(
+          'SELECT * FROM servers WHERE identifier = ? LIMIT 1',
+          [serverIdentifier]
+        );
+        const current_server = serverRows[0];
+
+        const admin_name = client.functions.get_member_name(client, player.discord_id, current_server);
+        await client.functions.send_embed(
+          client,
+          current_server.entities_channel_id,
+          `${current_server.identifier} - Entity Spawned`,
+          '',
+          [
+            { name: 'Spawned By', value: `👤 ${admin_name}`, inline: true },
+            { name: 'Entity', value: `🧱 ${entity['Entity Name']}`, inline: true },
+            { name: 'Location', value: `📍 ${coords.join(', ')}`, inline: true },
+            {
+              name: 'Time',
+              value: `🕜 <t:${Math.floor(new Date().getTime() / 1000)}:R>`,
+              inline: true
+            },
+          ],
+        );
+
         await i.reply({
           content: `✅ Spawned **${entity['Entity Name']}** at ${coords.join(', ')} for ${entity.price}💰`,
           ephemeral: true
