@@ -182,26 +182,7 @@ module.exports.registerInteractionListeners = function(client) {
           return i.update({ content: '❌ Entity not found.', components: [], ephemeral: true });
         }
 
-        // Query all servers, not just player-specific
-        const [servers] = await client.database_connection.query(
-          'SELECT DISTINCT name, identifier FROM servers'
-        );
-
-        const serverOptions = servers
-          .filter(s => typeof s.name === 'string' && typeof s.identifier === 'string')
-          .map(s => ({
-            label: s.name,
-            value: s.identifier
-          }));
-
-        if (serverOptions.length === 0) {
-          return i.update({
-            content: '❌ No servers available to select.',
-            components: [],
-            ephemeral: true
-          });
-        }
-
+       
         const serverSelectRow = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
             .setCustomId(`select_spawn_server_${entity.consalename}__${selectedServerIdentifier}`)
@@ -216,21 +197,7 @@ module.exports.registerInteractionListeners = function(client) {
         });
       }
 
-      else if (i.isStringSelectMenu() && i.customId.startsWith('select_spawn_server_')) {
-        const parts = i.customId.split('_');
-        const consalenameAndServer = parts.slice(3).join('_'); // may contain __
-        const [consalename, selectedServerIdentifier] = consalenameAndServer.split('__');
-        const selectedServerIdentifierFromValues = i.values[0];
-
-        const [entityRows] = await client.database_connection.query(
-          'SELECT * FROM entities WHERE consalename = ? LIMIT 1',
-          [consalename]
-        );
-        const entity = entityRows[0];
-
-        if (!entity) {
-          return i.update({ content: '❌ Entity not found.', components: [], ephemeral: true });
-        }
+     
 
         const confirmRow = new ActionRowBuilder().addComponents(
           new ButtonBuilder()
