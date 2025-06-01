@@ -151,22 +151,68 @@ module.exports.registerInteractionListeners = function(client) {
           return i.update({ content: '❌ Entity not found.', components: [], ephemeral: true });
         }
 
+        // Query servers linked to the user
+        const [servers] = await client.database_connection.query(
+          'SELECT * FROM servers WHERE discord_id = ?',
+          [userId]
+        );
+
+        if (!servers.length) {
+          return i.update({ content: '❌ No servers linked to your account. Please link a server first.', components: [], ephemeral: true });
+        }
+
+        const serverOptions = servers.map(s => ({
+          label: s.name.slice(0, 100),
+          value: s.identifier
+        })).slice(0, 25);
+
+        const serverSelectRow = new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId(`select_spawn_server_${entity.consalename}`)
+            .setPlaceholder('Select a server to spawn entity on')
+            .addOptions(serverOptions)
+        );
+
+        await i.update({
+          content: `Select a server to spawn **${entity['Entity Name']}** on:`,
+          components: [serverSelectRow],
+          ephemeral: true
+        });
+      }
+
+      else if (i.isStringSelectMenu() && i.customId.startsWith('select_spawn_server_')) {
+        const consalename = i.customId.replace('select_spawn_server_', '');
+        const selectedServerIdentifier = i.values[0];
+
+        const [entityRows] = await client.database_connection.query(
+          'SELECT * FROM entities WHERE consalename = ? LIMIT 1',
+          [consalename]
+        );
+        const entity = entityRows[0];
+
+        if (!entity) {
+          return i.update({ content: '❌ Entity not found.', components: [], ephemeral: true });
+        }
+
         const confirmRow = new ActionRowBuilder().addComponents(
           new ButtonBuilder()
-            .setCustomId(`confirm_spawn_${entity.consalename}`)
+            .setCustomId(`confirm_spawn_${entity.consalename}_${selectedServerIdentifier}`)
             .setLabel(`Buy & Set Location (${entity.price}💰)`)
             .setStyle(ButtonStyle.Success)
         );
 
         await i.update({
-          content: `Confirm purchase of **${entity['Entity Name']}** for ${entity.price}💰?`,
+          content: `Confirm purchase of **${entity['Entity Name']}** for ${entity.price}💰 on server **${selectedServerIdentifier}**?`,
           components: [confirmRow],
           ephemeral: true
         });
       }
 
       else if (i.isButton() && i.customId.startsWith('confirm_spawn_')) {
-        const consalename = i.customId.replace('confirm_spawn_', '');
+        // customId format: confirm_spawn_{consalename}_{serverIdentifier}
+        const parts = i.customId.split('_');
+        const consalename = parts[2];
+        const serverIdentifier = parts.slice(3).join('_'); // in case serverIdentifier contains underscores
 
         const [entityRows] = await client.database_connection.query(
           'SELECT * FROM entities WHERE consalename = ? LIMIT 1',
@@ -189,7 +235,7 @@ module.exports.registerInteractionListeners = function(client) {
         }
 
         const modal = new ModalBuilder()
-          .setCustomId(`spawn_location_${entity.consalename}`)
+          .setCustomId(`spawn_location_${entity.consalename}_${serverIdentifier}`)
           .setTitle(`Set spawn location for ${entity['Entity Name']}`);
 
         const positionInput = new TextInputBuilder()
@@ -206,7 +252,10 @@ module.exports.registerInteractionListeners = function(client) {
       }
 
       else if (i.isModalSubmit() && i.customId.startsWith('spawn_location_')) {
-        const consalename = i.customId.replace('spawn_location_', '');
+        // customId format: spawn_location_{consalename}_{serverIdentifier}
+        const parts = i.customId.split('_');
+        const consalename = parts[2];
+        const serverIdentifier = parts.slice(3).join('_'); // in case serverIdentifier contains underscores
 
         const [entityRows] = await client.database_connection.query(
           'SELECT * FROM entities WHERE consalename = ? LIMIT 1',
@@ -241,14 +290,14 @@ module.exports.registerInteractionListeners = function(client) {
         );
 
         const command = `entity.spawn ${entity.consalename} ${coords.join(',')}`;
-        console.log(`[INFO] Executing command on server ${player.server}: ${command}`);
+        console.log(`[INFO] Executing command on server ${serverIdentifier}: ${command}`);
 
-        if (!player.server) {
-          return i.reply({ content: '❌ Your server information is missing. Cannot spawn entity.', ephemeral: true });
+        if (!serverIdentifier) {
+          return i.reply({ content: '❌ Server information is missing. Cannot spawn entity.', ephemeral: true });
         }
 
         try {
-          await client.rce.servers.command(player.server, command);
+          await client.rce.servers.command(serverIdentifier, command);
         } catch (err) {
           console.error(`[ERROR] Failed to execute spawn command:`, err);
           return i.reply({ content: '❌ Failed to spawn entity due to an internal error.', ephemeral: true });
