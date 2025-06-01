@@ -110,28 +110,36 @@ module.exports.registerInteractionListeners = function(client) {
 
     // ENTITY NAME SELECT LOGIC
     if (i.isStringSelectMenu() && i.customId.startsWith('select_entity_name_')) {
-      // The customId is select_entity_name_{category}
       let selectedConsalename = i.values && i.values.length > 0 ? i.values[0] : undefined;
-      // Validate presence of consalename
+
       if (!selectedConsalename) {
-        return i.reply({ content: '❌ No entity selected.', ephemeral: true });
+        return i.update({ content: '❌ No entity selected.', components: [] });
       }
+
       try {
         const [entityRows] = await client.database_connection.query(
           'SELECT * FROM entities WHERE `consalename` = ? LIMIT 1',
           [selectedConsalename]
         );
         const entity = entityRows?.[0];
-        if (!entity) return i.reply({ content: '❌ Entity not found.', ephemeral: true });
+        if (!entity) {
+          return i.update({ content: '❌ Entity not found.', components: [] });
+        }
 
         const confirmRow = new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId(`confirm_spawn_${entity['consalename']}`).setLabel('Buy & Set Location').setStyle(ButtonStyle.Success)
+          new ButtonBuilder()
+            .setCustomId(`confirm_spawn_${entity['consalename']}`)
+            .setLabel('Buy & Set Location')
+            .setStyle(ButtonStyle.Success)
         );
-        await i.reply({ content: `Confirm purchase of **${entity['Entity Name']}** for ${entity.price}💰?`, components: [confirmRow], ephemeral: true });
-        return;
+
+        await i.update({
+          content: `Confirm purchase of **${entity['Entity Name']}** for ${entity.price}💰?`,
+          components: [confirmRow],
+        });
       } catch (err) {
         console.error('Error fetching entity for confirmation:', err);
-        return i.reply({ content: '❌ Failed to fetch entity. Please try again later.', ephemeral: true });
+        return i.update({ content: '❌ Failed to fetch entity. Please try again later.', components: [] });
       }
     }
 
