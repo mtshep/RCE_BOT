@@ -160,17 +160,14 @@ module.exports.registerInteractionListeners = function(client) {
           return i.update({ content: '❌ No servers linked to your account. Please link a server first.', components: [], ephemeral: true });
         }
 
-        const serverOptions = servers
-          .filter(s => s.name && s.identifier)
-          .slice(0, 25)
-          .map(s => ({
-            label: s.name.slice(0, 100),
-            value: s.identifier
-          }));
+        const serverOptions = servers.map(s => ({
+          label: s.name,
+          value: s.server_id
+        }));
 
         if (serverOptions.length === 0) {
           return i.update({
-            content: '❌ No valid servers available to select.',
+            content: '❌ No servers available to select.',
             components: [],
             ephemeral: true
           });
