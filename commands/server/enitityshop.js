@@ -248,7 +248,7 @@ module.exports.registerInteractionListeners = function(client) {
         }
 
         try {
-          await client.rce.command.send(client.session, process.env.SERVER_ID, command);
+          await client.rce.command.send(client.rce.session, process.env.SERVER_ID, command);
         } catch (err) {
           console.error(`[ERROR] Failed to execute spawn command:`, err);
           return i.reply({ content: '❌ Failed to spawn entity due to an internal error.', ephemeral: true });
