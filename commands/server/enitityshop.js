@@ -51,43 +51,55 @@ module.exports = {
 module.exports.registerInteractionListeners = function(client) {
   client.on('interactionCreate', async i => {
     if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
-      console.log(`[Interaction] Category selected by ${i.user.tag}: ${i.values[0]}`);
+      console.log(`[Interaction] User ${i.user.tag} selected category: ${selectedCat}`);
       await i.deferReply({ ephemeral: true });
 
       const selectedCat = i.values[0];
-      const [entities] = await client.database_connection.query(
-        'SELECT DISTINCT `Entity Name`, consalename FROM entities WHERE price > 0 AND cat = '?'', [selectedCat]
-      );
+      try {
+        const [entities] = await client.database_connection.query(
+          'SELECT DISTINCT `Entity Name`, consalename FROM entities WHERE price > 0 AND cat = ?',
+          [selectedCat]
+        );
 
-      if (!entities.length) {
-        console.warn(`[Warning] No entities found in category: ${selectedCat}`);
-        return i.editReply({ content: '❌ No entities found in this category.', components: [] });
+        console.log(`[Database] Fetched entities for category ${selectedCat}:`, entities);
+
+        if (!entities.length) {
+          console.warn(`[Warning] No entities found in category: ${selectedCat}`);
+          return i.editReply({ content: '❌ No entities found in this category.', components: [] });
+        }
+
+        const entityOptions = entities.slice(0, 25).map(e => ({
+          label: e['Entity Name'].slice(0, 100),
+          value: e['consalename']
+        }));
+
+        if (entityOptions.length === 0) {
+          return i.editReply({ content: '❌ No entities available in this category.', components: [] });
+        }
+
+        const entitySelectRow = new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId(`select_entity_name_${selectedCat}`)
+            .setPlaceholder(`Select an entity from ${selectedCat}`)
+            .addOptions(entityOptions)
+        );
+
+        const backRow = new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId('back_to_entity_categories')
+            .setLabel('🔙 Back to Categories')
+            .setStyle(ButtonStyle.Secondary)
+        );
+
+        await i.editReply({
+          content: `🎯 Choose an entity from **${selectedCat}**:`,
+          components: [entitySelectRow, backRow]
+        });
+        return;
+      } catch (err) {
+        console.error('Error fetching entities:', err);
+        return i.editReply({ content: '❌ Failed to fetch entities. Please try again later.', components: [] });
       }
-
-      const entityOptions = entities.slice(0, 25).map(e => ({
-        label: e['Entity Name'].slice(0, 100),
-        value: e['consalename']
-      }));
-
-      const entitySelectRow = new ActionRowBuilder().addComponents(
-        new StringSelectMenuBuilder()
-          .setCustomId(`select_entity_name_${selectedCat}`)
-          .setPlaceholder(`Select an entity from ${selectedCat}`)
-          .addOptions(entityOptions)
-      );
-
-      const backRow = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId('back_to_entity_categories')
-          .setLabel('🔙 Back to Categories')
-          .setStyle(ButtonStyle.Secondary)
-      );
-
-      await i.editReply({
-        content: `🎯 Choose an entity from **${selectedCat}**:`,
-        components: [entitySelectRow, backRow]
-      });
-      return;
     }
 
     if (i.isStringSelectMenu() && i.customId.startsWith('select_entity_name_')) {
