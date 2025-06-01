@@ -74,13 +74,13 @@ module.exports.registerInteractionListeners = function(client) {
 
       if (i.isButton() && i.customId === 'open_spawnentity_menu') {
         console.log(`[INFO] User ${i.user.tag} (${i.user.id}) clicked open_spawnentity_menu button.`);
-        const [servers] = await client.database_connection.query('SELECT DISTINCT server_id FROM servers');
+        const [servers] = await client.database_connection.query('SELECT DISTINCT identifier FROM servers');
 
         const serverOptions = servers
-          .filter(s => typeof s.server_id === 'string' || typeof s.server_id === 'number')
+          .filter(s => typeof s.server_id === 'string' || typeof s.identifier  === 'number')
           .map(s => ({
-            label: String(s.server_id),
-            value: String(s.server_id)
+            label: String(s.identifier),
+            value: String(s.identifier)
           }));
 
         if (serverOptions.length === 0) {
@@ -198,10 +198,10 @@ module.exports.registerInteractionListeners = function(client) {
 
 
       else if (i.isButton() && i.customId.startsWith('confirm_spawn_')) {
-        // customId format: confirm_spawn_{consalename}__{serverIdentifier}
+        // customId format: confirm_spawn_{consalename}__{identifier}
         const parts = i.customId.split('_');
         const consalenameAndServer = parts.slice(2).join('_'); // may contain __
-        const [consalename, serverIdentifier] = consalenameAndServer.split('__');
+        const [consalename, identifier] = consalenameAndServer.split('__');
 
         const [entityRows] = await client.database_connection.query(
           'SELECT * FROM entities WHERE consalename = ? LIMIT 1',
@@ -224,7 +224,7 @@ module.exports.registerInteractionListeners = function(client) {
         }
 
         const modal = new ModalBuilder()
-          .setCustomId(`spawn_location_${entity.consalename}__${serverIdentifier}`)
+          .setCustomId(`spawn_location_${entity.consalename}__${identifier}`)
           .setTitle(`Set spawn location for ${entity['Entity Name']}`);
 
         const positionInput = new TextInputBuilder()
