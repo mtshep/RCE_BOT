@@ -41,9 +41,8 @@ module.exports = {
 
       let locationLine = 'Unavailable';
 
-      if (result && typeof result === 'object' && result.output) {
-        const lines = result.output.split('\n');
-        locationLine = lines[1]?.trim() || 'Unavailable';
+      if (result && typeof result === 'object' && result.response) {
+        locationLine = result.response.trim();
       } else if (typeof result === 'string') {
         const lines = result.split('\n');
         locationLine = lines[1]?.trim() || 'Unavailable';
