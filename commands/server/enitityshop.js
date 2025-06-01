@@ -12,7 +12,7 @@ const {
 
 module.exports = {
   data: new SlashCommandBuilder()
-    .setName('spawnentity')
+    .setName('spawnentity2')
     .setDescription('Begin spawning an entity'),
 
   async execute(interaction, client) {
