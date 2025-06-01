@@ -184,18 +184,14 @@ module.exports.registerInteractionListeners = function(client) {
 
         // Query all servers, not just player-specific
         const [servers] = await client.database_connection.query(
-          'SELECT * FROM servers'
+          'SELECT DISTINCT name, identifier FROM servers'
         );
 
-        if (!servers.length) {
-          return i.update({ content: '❌ No servers linked to your account. Please link a server first.', components: [], ephemeral: true });
-        }
-
         const serverOptions = servers
-          .filter(s => typeof s.name === 'string' && s.server_id != null)
+          .filter(s => typeof s.name === 'string' && typeof s.identifier === 'string')
           .map(s => ({
             label: s.name,
-            value: String(s.server_id)
+            value: s.identifier
           }));
 
         if (serverOptions.length === 0) {
