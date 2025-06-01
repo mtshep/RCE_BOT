@@ -56,7 +56,7 @@ module.exports.registerInteractionListeners = function(client) {
 
       const selectedCat = i.values[0];
       const [entities] = await client.database_connection.query(
-        'SELECT DISTINCT `Entity Name`, consalename FROM entities WHERE price > 0 AND cat = ?', [selectedCat]
+        'SELECT DISTINCT `Entity Name`, consalename FROM entities WHERE price > 0 AND cat = '?'', [selectedCat]
       );
 
       if (!entities.length) {
