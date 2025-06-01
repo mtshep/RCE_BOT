@@ -240,7 +240,7 @@ module.exports.registerInteractionListeners = function(client) {
           [entity.price, player.id]
         );
 
-        const command = `entity.spawn "${entity.consalename}" "${coords.join(',')}"`;
+        const command = `entity.spawn ${entity.consalename} ${coords.join(',')}`;
         console.log(`[INFO] Executing command on server ${player.server}: ${command}`);
 
         if (!player.server) {
