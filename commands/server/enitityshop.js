@@ -63,15 +63,19 @@ module.exports.registerInteractionListeners = function(client) {
 
       if (i.isStringSelectMenu() && i.customId === 'select_entity_category') {
         // Category selected, show entities dropdown
-        const selectedCat = i.values[0];
-        console.log(`[DEBUG] Category selected: ${selectedCat}`);
+        let selectedCat = i.values[0];
+        console.log(`[DEBUG] Raw category selected: ${selectedCat}`);
+        selectedCat = selectedCat.trim();
+        console.log(`[DEBUG] Trimmed category selected: ${selectedCat}`);
 
         await i.deferReply({ ephemeral: true });
 
         const [entities] = await client.database_connection.query(
-          'SELECT `Entity Name`, consalename FROM entities WHERE price > 0 AND cat = ?',
+          'SELECT `Entity Name`, consalename FROM entities WHERE price > 0 AND TRIM(cat) = ?',
           [selectedCat]
         );
+
+        console.log(`[DEBUG] Number of entities found for category '${selectedCat}': ${entities.length}`);
 
         if (!entities.length) {
           return i.editReply({ content: '❌ No entities found in this category.', components: [] });
