@@ -27,6 +27,21 @@ module.exports = {
         return interaction.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
       }
 
+      // Fetch server details for role check
+      const [serverRows] = await client.database_connection.query(
+        'SELECT * FROM servers WHERE identifier = ? LIMIT 1',
+        [playerRows[0].server_identifier] // Assuming player row contains server identifier
+      );
+      const server = serverRows[0];
+
+      const member = await interaction.guild.members.fetch(userId);
+      const hasAdminRole = server.admin && member.roles.cache.has(server.admin);
+      const hasVipRole = server.vip_role_id && member.roles.cache.has(server.vip_role_id);
+
+      if (!hasAdminRole && !hasVipRole) {
+        return interaction.reply({ content: '❌ You must be an Admin or VIP to use this command. Go VIP at https://shop.dumzparadise.com', ephemeral: true });
+      }
+
       // Send persistent button to open the spawn entity menu
       const openMenuButton = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
@@ -69,6 +84,21 @@ module.exports.registerInteractionListeners = function(client) {
             await i.reply({ content: '⚠️ You must be linked to use this command.', ephemeral: true });
           }
           return;
+        }
+
+        // Fetch server details for role check
+        const [serverRows] = await client.database_connection.query(
+          'SELECT * FROM servers WHERE identifier = ? LIMIT 1',
+          [playerRows[0].server_identifier]
+        );
+        const server = serverRows[0];
+
+        const member = await i.guild.members.fetch(userId);
+        const hasAdminRole = server.admin && member.roles.cache.has(server.admin);
+        const hasVipRole = server.vip_role_id && member.roles.cache.has(server.vip_role_id);
+
+        if (!hasAdminRole && !hasVipRole) {
+          return i.reply({ content: '❌ Only Admins or VIPs can use this menu. Go VIP at https://shop.dumzparadise.com', ephemeral: true });
         }
       }
 
