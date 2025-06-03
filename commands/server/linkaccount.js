@@ -1,5 +1,3 @@
-
-
 const { SlashCommandBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, EmbedBuilder } = require('discord.js');
 const db = require('../../utils/database'); // Adjust path as needed
 
@@ -32,25 +30,39 @@ module.exports = {
     const discordId = interaction.user.id;
     const guildId = interaction.guild.id;
 
+    // Check if discord_id is already linked
+    const [existingLink] = await db.query(
+      'SELECT * FROM players WHERE discord_id = ? LIMIT 1',
+      [discordId]
+    );
+
+    if (existingLink && existingLink.length > 0) {
+      return interaction.reply({ content: `⚠️ You are already linked to IGN: "${existingLink[0].display_name}".`, ephemeral: true });
+    }
+
     // Look up the player
     const [player] = await db.query(
       'SELECT * FROM players WHERE display_name = ? LIMIT 1', 
       [ign]
     );
 
-    if (!player) {
-      return interaction.reply({ content: `⚠️ No player found with IGN "${ign}".`, ephemeral: true });
+    if (player && player.length > 0) {
+      // Update discord_id
+      await db.query(
+        'UPDATE players SET discord_id = ? WHERE display_name = ?', 
+        [discordId, ign]
+      );
+    } else {
+      // Create new player row
+      await db.query(
+        'INSERT INTO players (display_name, discord_id) VALUES (?, ?)', 
+        [ign, discordId]
+      );
     }
-
-    // Update discord_id
-    await db.query(
-      'UPDATE players SET discord_id = ? WHERE display_name = ?', 
-      [discordId, ign]
-    );
 
     // Get role ID from servers table via link_channel_id
     const [serverConfig] = await db.query(
-      'SELECT role_id FROM servers WHERE guild_id = ? LIMIT 1', 
+      'SELECT role_id, link_channel_id FROM servers WHERE guild_id = ? LIMIT 1', 
       [guildId]
     );
 
@@ -68,5 +80,19 @@ module.exports = {
       .setColor(0x00AE86);
 
     await interaction.reply({ embeds: [embed], ephemeral: true });
+
+    // Also log to the link_channel_id channel
+    if (serverConfig && serverConfig.link_channel_id) {
+      const linkChannel = interaction.guild.channels.cache.get(serverConfig.link_channel_id);
+      if (linkChannel && linkChannel.isTextBased()) {
+        const publicEmbed = new EmbedBuilder()
+          .setTitle('✅ New Account Linked')
+          .setDescription(`<@${discordId}> linked their Rust IGN: **${ign}**`)
+          .setColor(0x00AE86)
+          .setTimestamp();
+
+        await linkChannel.send({ embeds: [publicEmbed] }).catch(console.error);
+      }
+    }
   }
 };
