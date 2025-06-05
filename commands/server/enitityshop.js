@@ -32,6 +32,9 @@ module.exports = {
         'SELECT * FROM servers WHERE identifier = ? LIMIT 1',
         [playerRows[0].server_identifier] // Assuming player row contains server identifier
       );
+      if (!serverRows.length) {
+        return interaction.reply({ content: '❌ Server not found. Please contact support.', ephemeral: true });
+      }
       const server = serverRows[0];
 
       const member = await interaction.guild.members.fetch(userId);
@@ -91,6 +94,9 @@ module.exports.registerInteractionListeners = function(client) {
           'SELECT * FROM servers WHERE identifier = ? LIMIT 1',
           [playerRows[0].server_identifier]
         );
+        if (!serverRows.length) {
+          return i.reply({ content: '❌ Server not found. Please contact support.', ephemeral: true });
+        }
         const server = serverRows[0];
 
         const member = await i.guild.members.fetch(userId);
@@ -367,7 +373,7 @@ module.exports.registerInteractionListeners = function(client) {
     } catch (err) {
       console.error(`[ERROR] Unhandled error in interactionCreate:`, err);
       if (!i.replied && !i.deferred) {
-        await i.reply({ content: '❌ An unexpected error occurred.', ephemeral: true });
+        await i.reply({ content: '❌ An unexpected error occurred.', ephemeral: true }).catch(() => {});
       }
     }
   });
