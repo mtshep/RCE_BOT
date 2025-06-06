@@ -283,41 +283,11 @@ module.exports = {
             ] : [])
           );
 
-          // Clear existing session if any
-          if (typeof activeShopSessions === "undefined") {
-            global.activeShopSessions = new Map();
-          }
-          if (activeShopSessions.has(i.user.id)) {
-            const previous = activeShopSessions.get(i.user.id);
-            clearTimeout(previous.timeout);
-            try {
-              await previous.message.delete().catch(() => {});
-            } catch (_) {}
-            activeShopSessions.delete(i.user.id);
-          }
-
           const startMsg = await i.channel.send({ embeds: [startEmbed], components: [startButton] });
 
-          let secondsRemaining = 60;
-
-          const countdownInterval = setInterval(async () => {
-            secondsRemaining -= 10;
-            if (secondsRemaining <= 0) return;
-            const embed = EmbedBuilder.from(startEmbed).setFooter({ text: `⏳ Session will expire in ${secondsRemaining} seconds...` });
-            try {
-              await startMsg.edit({ embeds: [embed], components: [startButton] });
-            } catch (_) {}
-          }, 10000);
-
-          const timeout = setTimeout(async () => {
-            clearInterval(countdownInterval);
-            try {
-              await startMsg.delete().catch(() => {});
-            } catch (_) {}
-            activeShopSessions.delete(i.user.id);
-          }, 60000);
-
-          activeShopSessions.set(i.user.id, { message: startMsg, timeout });
+          // Create a new collector for the main shop message
+          const collector = startMsg.createMessageComponentCollector({ time: 300000 });
+          // The rest of the interaction logic should be handled here if needed
         } else if (i.customId === 'start_shopping' || i.customId === 'continue_shopping') {
           // Show category select
           currentCategory = null;
