@@ -109,8 +109,8 @@ async function reply_with_invalid_server_id(interaction, server_id) {
 async function process_add(interaction, client, server) {
   try {
     const [rows] = await client.database_connection.query(
-      `SELECT * FROM servers WHERE identifier = ? AND region = ? AND server_id = ?`,
-      [server.identifier, server.server_region, server.server_id]
+      `SELECT * FROM servers WHERE server_id = ?`,
+      [server.server_id]
     );
 
     console.log('Query result:', rows); // Log the query result
