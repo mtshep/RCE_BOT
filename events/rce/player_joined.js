@@ -9,58 +9,45 @@ module.exports = {
 
   // Asynchronous function to execute when a player joins the server
   async execute(data, rce, client) {
-    // Query the database to fetch all active servers
-    const [active_servers] = await client.database_connection.query(
-      `SELECT identifier FROM servers WHERE active = 1`
+    const current_server = await client.functions.get_server(
+      client,
+      data.server.identifier
     );
-
-    if (!active_servers || active_servers.length === 0) {
+    await log_player_joined(client, data);
+    //await send_welcome_message(client, rce, data, current_server);
+    await insert_or_update_player(client, data);
+    try {
+      await client.player_stats.set_player_online_status(data.ign, data.server, true);
       await client.functions.log(
-        'warn',
-        'No active servers found in the database.'
+        'info',
+        `[PLAYER JOINED] ${data.ign} marked as online in DB (Server: ${data.server.identifier})`
       );
-      return;
-    }
-
-    // Iterate through all active servers
-    for (const server of active_servers) {
-      const current_server = await client.functions.get_server(
-        client,
-        server.identifier
+    } catch (err) {
+      await client.functions.log(
+        'error',
+        `Failed to set online status for ${data.ign}: ${err.message}`
       );
-
-      await log_player_joined(client, data, server.identifier);
-      await insert_or_update_player(client, data, server.identifier);
-
-      try {
-        await client.player_stats.set_player_online_status(
-          data.ign,
-          server.identifier,
-          true
-        );
-        await client.functions.log(
-          'info',
-          `[PLAYER JOINED] ${data.ign} marked as online in DB (Server: ${server.identifier})`
-        );
-      } catch (err) {
-        await client.functions.log(
-          'error',
-          `Failed to set online status for ${data.ign} on server ${server.identifier}: ${err.message}`
-        );
-      }
     }
   },
 };
 
 // Helper function to log player joining
-async function log_player_joined(client, data, server_identifier) {
+async function log_player_joined(client, data) {
   await client.functions.log(
     'info',
-    `\x1b[38;5;208m[${server_identifier}]\x1b[0m \x1b[32;1m[PLAYER JOINED]\x1b[0m ${data.ign} Joined The Server!`
+    `\x1b[38;5;208m[${data.server.identifier}]\x1b[0m \x1b[32;1m[PLAYER JOINED]\x1b[0m ${data.ign} Joined The Server!`
+  );
+}
+
+// Helper function to send a welcome message
+async function send_welcome_message(client, rce, data, server) {
+  await client.rce.servers.command(
+    data.server.identifier,
+    `say ${server.welcome_message.replace('{{username}}', data.ign)}`
   );
 }
 
 // Helper function to insert or update player in the database
-async function insert_or_update_player(client, data, server_identifier) {
-  await client.player_stats.insert_player(data.ign, server_identifier);
+async function insert_or_update_player(client, data) {
+  await client.player_stats.insert_player(data.ign, data.server);
 }
