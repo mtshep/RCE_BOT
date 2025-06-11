@@ -22,7 +22,7 @@ module.exports = {
 async function handle_add_modal(interaction, client) {
   // Query the database to fetch all active servers
   const [servers] = await client.database_connection.query(
-    `SELECT identifier, server_id FROM servers WHERE active = 1`
+    `SELECT identifier, server_id FROM servers WHERE enabled = 1`
   );
 
   if (!servers || servers.length === 0) {
