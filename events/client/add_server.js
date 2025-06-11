@@ -41,12 +41,12 @@ async function handle_add_modal(interaction, client) {
     return await reply_with_empty_error(interaction);
   }
 
-  const existing_link = await client.functions.check_server_link(
-    server_id
+  const [existingServer] = await client.database_connection.query(
+    `SELECT * FROM servers WHERE server_id = ?`,
+    [server_id]
   );
-  console.log('Existing link:', existing_link); // Log the result of check_server_link
-
-  if (existing_link) {
+  console.log('Existing server query result:', existingServer);
+  if (existingServer.length > 0) {
     return await reply_with_existing_link_error(interaction);
   }
 
