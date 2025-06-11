@@ -47,6 +47,8 @@ async function handle_add_modal(interaction, client) {
     server_region,
     server_id
   );
+  console.log('Existing link:', existing_link); // Log the result of check_server_link
+
   if (existing_link) {
     return await reply_with_existing_link_error(interaction);
   }
@@ -107,9 +109,11 @@ async function reply_with_invalid_server_id(interaction, server_id) {
 async function process_add(interaction, client, server) {
   try {
     const [rows] = await client.database_connection.query(
-      `SELECT * FROM servers WHERE identifier = ?`,
+      `SELECT * FROM servers WHERE identifier = ? AND region = ? AND server_id = ?`,
       [server.identifier, server.server_region, server.server_id]
     );
+
+    console.log('Query result:', rows); // Log the query result
 
     if (rows.length > 0) {
       await reply_with_add_error(interaction, server);
