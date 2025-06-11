@@ -20,34 +20,16 @@ module.exports = {
 };
 
 async function handle_add_modal(interaction, client) {
-  // Query the database to fetch all active servers
-  const [servers] = await client.database_connection.query(
-    `SELECT identifier, server_id FROM servers WHERE enabled = 1`
-  );
+  // Retrieve user-provided data from the modal
+  const identifier = interaction.fields.getTextInputValue('identifier');
+  const server_region = interaction.fields.getTextInputValue('server_region');
+  const server_id = interaction.fields.getTextInputValue('server_id');
 
-  if (!servers || servers.length === 0) {
-    return await interaction.reply({
-      content: 'No active servers found in the database!',
-      ephemeral: true,
-    });
-  }
+  console.log('Modal Input:', { identifier, server_region, server_id });
 
-  // Assuming you want to use the first active server's data
-  const identifier = servers[0].identifier;
-  const server_region = "EU"; // Default region, can be modified as needed
-  const server_id = servers[0].server_id;
-
+  // Validate the inputs
   if (hasEmptyFields(identifier, server_region, server_id)) {
     return await reply_with_empty_error(interaction);
-  }
-
-  const [existingServer] = await client.database_connection.query(
-    `SELECT * FROM servers WHERE server_id = ?`,
-    [server_id]
-  );
-  console.log('Existing server query result:', existingServer);
-  if (existingServer.length > 0) {
-    return await reply_with_existing_link_error(interaction);
   }
 
   if (!isValidRegion(server_region)) {
@@ -58,9 +40,21 @@ async function handle_add_modal(interaction, client) {
     return await reply_with_invalid_server_id(interaction, server_id);
   }
 
+  // Check if the server already exists in the database
+  const [existingServer] = await client.database_connection.query(
+    `SELECT * FROM servers WHERE server_id = ?`,
+    [server_id]
+  );
+  console.log('Existing server query result:', existingServer);
+
+  if (existingServer.length > 0) {
+    return await reply_with_existing_link_error(interaction);
+  }
+
   // Acknowledge the interaction
   await interaction.deferReply({ ephemeral: true });
 
+  // Proceed with adding the server
   return await process_add(interaction, client, {
     identifier,
     server_region,
