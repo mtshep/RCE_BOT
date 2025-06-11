@@ -20,10 +20,22 @@ module.exports = {
 };
 
 async function handle_add_modal(interaction, client) {
-  // Retrieve values from the modal's submitted fields
-  const identifier = interaction.fields.getTextInputValue('identifier');
-  const server_region = interaction.fields.getTextInputValue('server_region');
-  const server_id = interaction.fields.getTextInputValue('server_id');
+  // Query the database to fetch all active servers
+  const [servers] = await client.database_connection.query(
+    `SELECT identifier, server_id FROM servers WHERE active = 1`
+  );
+
+  if (!servers || servers.length === 0) {
+    return await interaction.reply({
+      content: 'No active servers found in the database!',
+      ephemeral: true,
+    });
+  }
+
+  // Assuming you want to use the first active server's data
+  const identifier = servers[0].identifier;
+  const server_region = "EU"; // Default region, can be modified as needed
+  const server_id = servers[0].server_id;
 
   if (hasEmptyFields(identifier, server_region, server_id)) {
     return await reply_with_empty_error(interaction);
