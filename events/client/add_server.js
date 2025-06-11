@@ -42,9 +42,6 @@ async function handle_add_modal(interaction, client) {
   }
 
   const existing_link = await client.functions.check_server_link(
-    client,
-    identifier,
-    server_region,
     server_id
   );
   console.log('Existing link:', existing_link); // Log the result of check_server_link
