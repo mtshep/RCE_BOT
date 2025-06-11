@@ -107,7 +107,7 @@ async function reply_with_invalid_server_id(interaction, server_id) {
 async function process_add(interaction, client, server) {
   try {
     const [rows] = await client.database_connection.query(
-      `SELECT * FROM servers WHERE identifier = ? AND region = ? AND server_id = ?`,
+      `SELECT * FROM servers WHERE identifier = ?`,
       [server.identifier, server.server_region, server.server_id]
     );
 
