@@ -35,48 +35,48 @@ module.exports = {
         return await interaction.editReply('❌ No player data received from server.');
       }
 
-      // Step 1: Parse the escaped JSON string
-      let players;
-      try {
-        players = JSON.parse(JSON.parse(`"${result.response}"`));
-      } catch (e) {
-        return await interaction.editReply('❌ Failed to parse player list.');
+      // Extract all DisplayName values using regex
+      const displayNames = [...result.response.matchAll(/"DisplayName":\s*"([^"]+)"/g)].map(m => m[1]);
+
+      if (!displayNames.length) {
+        return await interaction.editReply('❌ No players found in response.');
       }
 
-      if (!Array.isArray(players)) {
-        return await interaction.editReply('❌ Player data format invalid.');
-      }
+      const playerData = [];
 
-      let locationMessages = [];
-
-      for (const player of players) {
-        if (!player.DisplayName) continue;
-
-        const displayName = player.DisplayName;
-        const printposCommand = `server.printpos "${displayName}"`;
-
+      for (const name of displayNames) {
+        const command = `server.printpos "${name}"`;
         try {
-          const posResult = await client.rce.servers.command(serverIdentifier, printposCommand, true);
-          let locationLine = 'Unavailable';
+          const res = await client.rce.servers.command(serverIdentifier, command, true);
+          let location = 'Unavailable';
 
-          if (posResult && typeof posResult === 'object' && posResult.response) {
-            locationLine = posResult.response.trim();
-          } else if (typeof posResult === 'string') {
-            const lines = posResult.split('\n');
-            locationLine = lines[1]?.trim() || 'Unavailable';
+          if (res && typeof res === 'object' && res.response) {
+            location = res.response.trim();
+          } else if (typeof res === 'string') {
+            const lines = res.split('\n');
+            location = lines[1]?.trim() || 'Unavailable';
           }
 
-          locationMessages.push(`📍 **${displayName}**:\n\`\`\`${locationLine}\`\`\``);
-        } catch (err) {
-          locationMessages.push(`📍 **${displayName}**:\n\`\`\`Error retrieving location.\`\`\``);
+          playerData.push({ name, location });
+        } catch {
+          playerData.push({ name, location: 'Error retrieving location' });
         }
       }
 
-      const finalMessage = locationMessages.length > 0
-        ? locationMessages.join('\n')
-        : 'No players online or data unavailable.';
+      const chunks = [];
+      while (playerData.length) chunks.push(playerData.splice(0, 10)); // paginate every 10 entries
 
-      await interaction.editReply(finalMessage);
+      const embeds = chunks.map((chunk, i) => ({
+        title: `📍 Player Locations (Page ${i + 1}/${chunks.length})`,
+        color: 0x3498db,
+        fields: chunk.map(p => ({
+          name: p.name,
+          value: `\`\`\`${p.location}\`\`\``,
+          inline: false
+        }))
+      }));
+
+      await interaction.editReply({ embeds });
     } catch (err) {
       console.error(err);
       await interaction.editReply('❌ Failed to retrieve player data from GPortal.');
