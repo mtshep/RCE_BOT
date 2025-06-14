@@ -1,6 +1,10 @@
+const { createCanvas, loadImage } = require('canvas');
+const { AttachmentBuilder } = require('discord.js');
 const { SlashCommandBuilder } = require('discord.js');
 async function execute(interaction, client) {
   try {
+    const mapUrl = process.env.mapurl;
+
     await interaction.deferReply({ ephemeral: true });
 
     const serverIdentifier = interaction.options.getString('server');
@@ -53,17 +57,41 @@ async function execute(interaction, client) {
     const chunks = [];
     while (playerData.length) chunks.push(playerData.splice(0, 10));
 
-    const embeds = chunks.map((chunk, i) => ({
-      title: `📍 Player Locations (Page ${i + 1}/${chunks.length})`,
-      color: 0x3498db,
-      fields: chunk.map(p => ({
-        name: p.name,
-        value: `\`\`\`${p.location}\`\`\``,
-        inline: false
-      }))
-    }));
+    // Step: Generate map image with player positions
+    const MAP_WIDTH = 3500;
+    const MAP_HEIGHT = 3687;
+    const CANVAS_SIZE = 512;
 
-    await interaction.editReply({ embeds });
+    const canvas = createCanvas(CANVAS_SIZE, CANVAS_SIZE);
+    const ctx = canvas.getContext('2d');
+
+    const mapImage = await loadImage(mapUrl);
+    ctx.drawImage(mapImage, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+    ctx.fillStyle = '#00ff88';
+    ctx.font = '12px sans-serif';
+
+    for (const { name, location } of chunks.flat()) {
+      const match = location.match(/pos\(([-\d.]+), [-\d.]+, ([-\d.]+)\)/);
+      if (!match) continue;
+
+      const x = parseFloat(match[1]);
+      const z = parseFloat(match[2]);
+
+      const scaledX = (x / MAP_WIDTH) * CANVAS_SIZE;
+      const scaledY = (1 - z / MAP_HEIGHT) * CANVAS_SIZE;
+
+      ctx.beginPath();
+      ctx.arc(scaledX, scaledY, 4, 0, 2 * Math.PI);
+      ctx.fill();
+
+      ctx.fillText(name, scaledX + 5, scaledY - 5);
+    }
+
+    const buffer = canvas.toBuffer('image/png');
+    const attachment = new AttachmentBuilder(buffer, { name: 'map.png' });
+
+    await interaction.editReply({ files: [attachment] });
 
   } catch (err) {
     console.error('[liveplayers] Uncaught error:', err);
