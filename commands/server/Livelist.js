@@ -1,4 +1,4 @@
-async execute(interaction, client) {
+async function execute(interaction, client) {
   try {
     await interaction.deferReply({ ephemeral: true });
 
@@ -71,3 +71,19 @@ async execute(interaction, client) {
     }
   }
 }
+
+module.exports = {
+  data: {
+    name: 'liveplayers',
+    description: 'Displays live player locations from the selected server.',
+    options: [
+      {
+        name: 'server',
+        type: 3, // STRING
+        description: 'Select your server',
+        required: true
+      }
+    ]
+  },
+  execute
+};
