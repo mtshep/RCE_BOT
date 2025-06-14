@@ -1,3 +1,4 @@
+require('dotenv').config();
 // Import the Bot class from core.js
 const rce_bot = require('./core'); // Make sure core.js exports the class properly
 
