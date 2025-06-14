@@ -1,29 +1,20 @@
 require('dotenv').config();
-// Import the Bot class from core.js
-const rce_bot = require('./core'); // Make sure core.js exports the class properly
+FROM node:20
 
-// Instantiate and start the bot
-const bot = new rce_bot(); // Create an instance of the bot
+# Install dependencies for node-canvas
+RUN apt-get update && apt-get install -y \
+  libcairo2-dev \
+  libjpeg-dev \
+  libpango1.0-dev \
+  libgif-dev \
+  librsvg2-dev \
+  && apt-get clean \
+  && rm -rf /var/lib/apt/lists/*
 
-bot.start(); // Start the bot
+WORKDIR /app
 
-process.on('uncaughtException', (err) => {
-  bot.client.functions.log(
-    'error',
-    `Uncaught Exception:\nMessage: ${err.message}\nStack: ${
-      err.stack
-    }\nError Object: ${JSON.stringify(err, null, 2)}`
-  );
-});
+COPY . .
 
-process.on('unhandledRejection', (reason, promise) => {
-  bot.client.functions.log(
-    'error',
-    `Unhandled Rejection:\nReason: ${reason?.message || reason}\nStack: ${
-      reason?.stack || 'N/A'
-    }\nPromise: ${JSON.stringify(promise, null, 2)}`
-  );
-});
+RUN npm install
 
-// Export the `client` object from the instantiated bot for use in other files
-module.exports = bot;
+CMD ["node", "bot.js"]
