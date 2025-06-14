@@ -36,8 +36,12 @@ module.exports = {
       }
 
       // Step 1: Parse the escaped JSON string
-      const jsonString = result.response.replace(/\\n/g, '').replace(/\\"/g, '"');
-      const players = JSON.parse(jsonString);
+      let players;
+      try {
+        players = JSON.parse(JSON.parse(`"${result.response}"`));
+      } catch (e) {
+        return await interaction.editReply('❌ Failed to parse player list.');
+      }
 
       if (!Array.isArray(players)) {
         return await interaction.editReply('❌ Player data format invalid.');
