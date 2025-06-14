@@ -1,3 +1,33 @@
+// Function to extract player names from a raw livelist response and issue server.printpos commands for each
+async function handle_printpos_from_livelist(client, server, rawLivelistResponse) {
+  try {
+    // Step 1: Unescape and parse the JSON
+    const unescaped = rawLivelistResponse.replace(/\\n/g, '').replace(/\\"/g, '"');
+    const players = JSON.parse(unescaped);
+
+    // Step 2: Issue printpos command for each player
+    for (const player of players) {
+      const displayName = player.DisplayName;
+      if (!displayName) continue;
+
+      // Escape quotes or backslashes in names
+      const escapedName = displayName.replace(/(["\\])/g, '\\$1');
+      const command = `server.printpos "${escapedName}"`;
+
+      await client.rce.servers.command(server.identifier, command);
+      await client.functions.log(
+        'info',
+        `\x1b[38;5;208m[${server.identifier}]\x1b[0m Issued printpos for "${displayName}"`
+      );
+    }
+  } catch (error) {
+    await client.functions.log(
+      'error',
+      `\x1b[38;5;208m[${server.identifier}]\x1b[0m Failed to process livelist:`,
+      error.message
+    );
+  }
+}
 // Helper function to get a Discord member's display name by Discord ID and server object
 // Usage: client.functions.get_member_name(client, discord_id, current_server)
 // Returns display name or 'Unknown'
@@ -1503,4 +1533,5 @@ module.exports = {
   get_guild_servers,
   create_settings_embed,
   get_member_name,
+  handle_printpos_from_livelist,
 };
