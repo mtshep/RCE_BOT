@@ -1,3 +1,4 @@
+const { SlashCommandBuilder } = require('discord.js');
 async function execute(interaction, client) {
   try {
     await interaction.deferReply({ ephemeral: true });
@@ -72,18 +73,16 @@ async function execute(interaction, client) {
   }
 }
 
+const data = new SlashCommandBuilder()
+  .setName('liveplayers')
+  .setDescription('Displays live player locations from the selected server.')
+  .addStringOption(option =>
+    option.setName('server')
+      .setDescription('Select your server')
+      .setRequired(true)
+  );
+
 module.exports = {
-  data: {
-    name: 'liveplayers',
-    description: 'Displays live player locations from the selected server.',
-    options: [
-      {
-        name: 'server',
-        type: 3, // STRING
-        description: 'Select your server',
-        required: true
-      }
-    ]
-  },
+  data,
   execute
 };
