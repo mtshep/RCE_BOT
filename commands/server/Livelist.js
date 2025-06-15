@@ -3,7 +3,8 @@ const { AttachmentBuilder } = require('discord.js');
 const { SlashCommandBuilder } = require('discord.js');
 async function execute(interaction, client) {
   try {
-    const mapUrl = process.env.mapurl;
+    const mapUrl = process.env.MAPURL;
+    console.log('[INFO] Using MAPURL:', mapUrl);
 
     await interaction.deferReply({ ephemeral: true });
 
@@ -13,6 +14,7 @@ async function execute(interaction, client) {
       'SELECT * FROM servers WHERE identifier = ? LIMIT 1',
       [serverIdentifier]
     );
+    console.log('[INFO] Retrieved serverRow:', serverRow);
 
     if (!serverRow) {
       return await interaction.editReply('❌ Invalid server selected.');
@@ -28,6 +30,7 @@ async function execute(interaction, client) {
     }
 
     const displayNames = [...result.response.matchAll(/"DisplayName":\s*"([^"]+)"/g)].map(m => m[1]);
+    console.log('[INFO] Player display names:', displayNames);
 
     if (!displayNames.length) {
       return await interaction.editReply('❌ No players found in response.');
@@ -47,6 +50,7 @@ async function execute(interaction, client) {
           const lines = res.split('\n');
           location = lines[1]?.trim() || 'Unavailable';
         }
+        console.log(`[INFO] Location for ${name}:`, location);
 
         playerData.push({ name, location });
       } catch {
@@ -59,13 +63,16 @@ async function execute(interaction, client) {
 
     // Step: Generate map image with player positions
     const MAP_WIDTH = 3500;
-    const MAP_HEIGHT = 3687;
+    const MAP_HEIGHT = 3500;
     const CANVAS_SIZE = 512;
 
     const canvas = createCanvas(CANVAS_SIZE, CANVAS_SIZE);
     const ctx = canvas.getContext('2d');
 
     const mapImage = await loadImage(mapUrl);
+    if (!mapImage || !mapImage.width) {
+      throw new Error('Failed to load map image from MAPURL.');
+    }
     ctx.drawImage(mapImage, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
 
     ctx.fillStyle = '#00ff88';
@@ -81,6 +88,8 @@ async function execute(interaction, client) {
       const scaledX = (x / MAP_WIDTH) * CANVAS_SIZE;
       const scaledY = (1 - z / MAP_HEIGHT) * CANVAS_SIZE;
 
+      console.log(`[DRAW] ${name} at world (x: ${x}, z: ${z}) => canvas (x: ${scaledX}, y: ${scaledY})`);
+
       ctx.beginPath();
       ctx.arc(scaledX, scaledY, 4, 0, 2 * Math.PI);
       ctx.fill();
@@ -89,6 +98,7 @@ async function execute(interaction, client) {
     }
 
     const buffer = canvas.toBuffer('image/png');
+    console.log('[INFO] Map image buffer generated successfully');
     const attachment = new AttachmentBuilder(buffer, { name: 'map.png' });
 
     await interaction.editReply({ files: [attachment] });
